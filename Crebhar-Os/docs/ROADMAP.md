@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.8 — Calendar, Planner & Goals (completed; moving to v0.9 Ideas, Notes & Checklists)
+**Current version:** v0.9 — Ideas, Notes & Document Checklists (completed; moving to v1.0 Dashboard & Security Audit)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -86,9 +86,9 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 
 ### v0.9 — Ideas, Notes & Document Checklists
 
-- [ ] Idea Bank + scoring formula (`impact`, `effort`, `cost`, `speed`, `fit`) + verdict (`Build now / Later / Park`) + convert to goal/task
-- [ ] Notes & Knowledge Vault (folders, search, tags, pinned, lock-protected private notes)
-- [ ] Document Checklists linked to Vault docs + expiry warnings + one-tap bundle print
+- [x] Idea Bank + scoring formula (`impact`, `effort`, `cost`, `speed`, `fit`) + verdict (`Build now / Later / Park`) + convert to goal/task
+- [x] Notes & Knowledge Vault (folders, search, tags, pinned, lock-protected private notes)
+- [x] Document Checklists linked to Vault docs + expiry warnings + one-tap bundle print
 
 ### v1.0 — Personal Release
 

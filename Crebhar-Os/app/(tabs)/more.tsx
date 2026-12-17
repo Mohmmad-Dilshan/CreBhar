@@ -2,6 +2,9 @@ import { useRouter } from 'expo-router';
 import {
   BookOpen,
   Briefcase,
+  ClipboardCheck,
+  FileText,
+  Lightbulb,
   Plane,
   Settings,
   Shield,
@@ -18,7 +21,8 @@ import { ThemeButton } from '@/components/ThemeButton';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 
-type LiveRoute = '/settings' | '/profile' | '/vault' | '/money' | '/goals';
+type LiveRoute =
+  '/settings' | '/profile' | '/vault' | '/money' | '/goals' | '/ideas' | '/notes' | '/checklists';
 
 interface HubTile {
   id: string;
@@ -69,6 +73,30 @@ const TILES: HubTile[] = [
     badge: 'Live in v0.8',
     route: '/goals',
     renderIcon: (c) => <Target size={20} color={c} />,
+  },
+  {
+    id: 'ideas',
+    title: 'Idea Bank',
+    subtitle: 'Score formula, convert',
+    badge: 'Live in v0.9',
+    route: '/ideas',
+    renderIcon: (c) => <Lightbulb size={20} color={c} />,
+  },
+  {
+    id: 'notes',
+    title: 'Notes Vault',
+    subtitle: 'Folders, tags, private lock',
+    badge: 'Live in v0.9',
+    route: '/notes',
+    renderIcon: (c) => <FileText size={20} color={c} />,
+  },
+  {
+    id: 'checklists',
+    title: 'Doc Checklists',
+    subtitle: 'Job, KYC, Travel, Print',
+    badge: 'Live in v0.9',
+    route: '/checklists',
+    renderIcon: (c) => <ClipboardCheck size={20} color={c} />,
   },
   {
     id: 'study',

@@ -38,7 +38,7 @@ const LAYOUT_OPTIONS: { id: PrintLayoutKind; title: string; subtitle: string }[]
 function PrintLabContent() {
   const { colors } = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ docId?: string }>();
+  const params = useLocalSearchParams<{ docId?: string; docIds?: string }>();
 
   const documents = useVaultStore((s) => s.documents);
   const files = useVaultStore((s) => s.files);
@@ -52,10 +52,17 @@ function PrintLabContent() {
   }, [hydrateProfile]);
 
   const initialDocIds = useMemo(() => {
+    if (params.docIds) {
+      const ids = params.docIds
+        .split(',')
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isInteger(n) && n > 0);
+      if (ids.length > 0) return ids;
+    }
     const parsed = Number(params.docId);
     if (Number.isInteger(parsed) && parsed > 0) return [parsed];
     return documents[0] ? [documents[0].id] : [];
-  }, [documents, params.docId]);
+  }, [documents, params.docId, params.docIds]);
 
   const [layout, setLayout] = useState<PrintLayoutKind>('bundle');
   const [selectedDocIds, setSelectedDocIds] = useState<number[]>(initialDocIds);

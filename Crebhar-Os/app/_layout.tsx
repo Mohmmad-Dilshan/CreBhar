@@ -14,8 +14,11 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
 import { ThemeProvider, useTheme } from '@/core/theme';
+import { useChecklistsStore } from '@/features/checklists';
 import { useGoalsStore } from '@/features/goals';
+import { useIdeasStore } from '@/features/ideas';
 import { useMoneyStore } from '@/features/money';
+import { useNotesStore } from '@/features/notes';
 import { usePlannerStore } from '@/features/planner';
 import { parseNotificationAction, useRemindersStore } from '@/features/reminders';
 import { useTasksStore } from '@/features/tasks';
@@ -30,6 +33,9 @@ function RootNavigator() {
   const hydrateMoney = useMoneyStore((s) => s.hydrate);
   const hydratePlanner = usePlannerStore((s) => s.hydrate);
   const hydrateGoals = useGoalsStore((s) => s.hydrate);
+  const hydrateIdeas = useIdeasStore((s) => s.hydrate);
+  const hydrateNotes = useNotesStore((s) => s.hydrate);
+  const hydrateChecklists = useChecklistsStore((s) => s.hydrate);
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
   const initReminders = useRemindersStore((s) => s.initialize);
@@ -60,7 +66,20 @@ function RootNavigator() {
     void hydrateMoney();
     void hydratePlanner();
     void hydrateGoals();
-  }, [hydrateGoals, hydrateMoney, hydratePlanner, hydrateTasks, hydrateWorkspaces, initReminders]);
+    void hydrateIdeas();
+    void hydrateNotes();
+    void hydrateChecklists();
+  }, [
+    hydrateChecklists,
+    hydrateGoals,
+    hydrateIdeas,
+    hydrateMoney,
+    hydrateNotes,
+    hydratePlanner,
+    hydrateTasks,
+    hydrateWorkspaces,
+    initReminders,
+  ]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -121,6 +140,24 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="goals/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="ideas/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="notes/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="checklists/index"
           options={{
             animation: 'slide_from_right',
           }}

@@ -226,6 +226,57 @@ export const milestones = sqliteTable('milestones', {
   sortOrder: integer('sort_order').notNull().default(0),
 });
 
+export const ideas = sqliteTable('ideas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  title: text('title').notNull(),
+  problem: text('problem'),
+  audience: text('audience'),
+  impact: integer('impact').notNull().default(3),
+  effort: integer('effort').notNull().default(3),
+  cost: integer('cost').notNull().default(2),
+  speed: integer('speed').notNull().default(3),
+  fit: integer('fit').notNull().default(3),
+  score: integer('score').notNull().default(50),
+  verdict: text('verdict').notNull().default('later'),
+  verdictOverride: text('verdict_override'),
+  notes: text('notes'),
+  status: text('status').notNull().default('raw'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const notes = sqliteTable('notes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  folder: text('folder').notNull().default('General'),
+  title: text('title').notNull(),
+  body: text('body').notNull().default(''),
+  tagsJson: text('tags_json').notNull().default('[]'),
+  pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+  isPrivate: integer('is_private', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const checklists = sqliteTable('checklists', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  title: text('title').notNull(),
+  templateKind: text('template_kind').notNull().default('custom'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const checklistItems = sqliteTable('checklist_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  checklistId: integer('checklist_id').notNull(),
+  title: text('title').notNull(),
+  done: integer('done', { mode: 'boolean' }).notNull().default(false),
+  documentId: integer('document_id'),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
 export type TaskRowRecord = typeof tasks.$inferSelect;
 export type NewTaskRowRecord = typeof tasks.$inferInsert;
 export type ProfileRowRecord = typeof profile.$inferSelect;
@@ -245,3 +296,7 @@ export type ImportantDayRowRecord = typeof importantDays.$inferSelect;
 export type MonthlyReviewRowRecord = typeof monthlyReviews.$inferSelect;
 export type GoalRowRecord = typeof goals.$inferSelect;
 export type MilestoneRowRecord = typeof milestones.$inferSelect;
+export type IdeaRowRecord = typeof ideas.$inferSelect;
+export type NoteRowRecord = typeof notes.$inferSelect;
+export type ChecklistRowRecord = typeof checklists.$inferSelect;
+export type ChecklistItemRowRecord = typeof checklistItems.$inferSelect;

@@ -251,6 +251,63 @@ CREATE TABLE IF NOT EXISTS \`milestones\` (
 CREATE INDEX IF NOT EXISTS \`idx_milestones_goal\` ON \`milestones\` (\`goal_id\`, \`sort_order\`);
 `;
 
+const m0004 = `
+CREATE TABLE IF NOT EXISTS \`ideas\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`title\` text NOT NULL,
+	\`problem\` text,
+	\`audience\` text,
+	\`impact\` integer DEFAULT 3 NOT NULL,
+	\`effort\` integer DEFAULT 3 NOT NULL,
+	\`cost\` integer DEFAULT 2 NOT NULL,
+	\`speed\` integer DEFAULT 3 NOT NULL,
+	\`fit\` integer DEFAULT 3 NOT NULL,
+	\`score\` integer DEFAULT 50 NOT NULL,
+	\`verdict\` text DEFAULT 'later' NOT NULL,
+	\`verdict_override\` text,
+	\`notes\` text,
+	\`status\` text DEFAULT 'raw' NOT NULL,
+	\`created_at\` text NOT NULL,
+	\`updated_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`notes\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`folder\` text DEFAULT 'General' NOT NULL,
+	\`title\` text NOT NULL,
+	\`body\` text DEFAULT '' NOT NULL,
+	\`tags_json\` text DEFAULT '[]' NOT NULL,
+	\`pinned\` integer DEFAULT 0 NOT NULL,
+	\`is_private\` integer DEFAULT 0 NOT NULL,
+	\`created_at\` text NOT NULL,
+	\`updated_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_notes_ws_folder\` ON \`notes\` (\`workspace_id\`, \`folder\`);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`checklists\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`title\` text NOT NULL,
+	\`template_kind\` text DEFAULT 'custom' NOT NULL,
+	\`created_at\` text NOT NULL,
+	\`updated_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`checklist_items\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`checklist_id\` integer NOT NULL,
+	\`title\` text NOT NULL,
+	\`done\` integer DEFAULT 0 NOT NULL,
+	\`document_id\` integer,
+	\`sort_order\` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_checklist_items_cid\` ON \`checklist_items\` (\`checklist_id\`, \`sort_order\`);
+`;
+
 export const migrations = {
   journal: {
     entries: [
@@ -278,6 +335,12 @@ export const migrations = {
         tag: '0003_v08_planner_goals',
         breakpoints: true,
       },
+      {
+        idx: 4,
+        when: 1765972800000,
+        tag: '0004_v09_ideas_notes_checklists',
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
@@ -285,5 +348,6 @@ export const migrations = {
     m0001,
     m0002,
     m0003,
+    m0004,
   },
 };
