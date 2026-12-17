@@ -1,4 +1,13 @@
-import { AlertCircle, CheckCircle2, Plus } from 'lucide-react-native';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Moon,
+  Plus,
+  Sun,
+  Sunrise,
+  Sunset,
+} from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,7 +18,15 @@ import { ThemeButton } from '@/components/ThemeButton';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatHeaderDate, getGreeting } from '@/core/utils/date';
 import { triggerLightHaptic } from '@/core/utils/haptics';
-import { partitionTasks, useTasksStore } from '@/features/tasks';
+import { partitionTasks, useTasksStore, type TodayRoutineGroupKey } from '@/features/tasks';
+
+function RoutineBlockIcon({ groupKey, color }: { groupKey: TodayRoutineGroupKey; color: string }) {
+  if (groupKey === 'morning') return <Sunrise size={15} color={color} />;
+  if (groupKey === 'afternoon') return <Sun size={15} color={color} />;
+  if (groupKey === 'evening') return <Sunset size={15} color={color} />;
+  if (groupKey === 'night') return <Moon size={15} color={color} />;
+  return <Clock size={15} color={color} />;
+}
 
 export default function TodayScreen() {
   const { colors } = useTheme();
@@ -21,17 +38,21 @@ export default function TodayScreen() {
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
+  const openEditSheet = useTasksStore((s) => s.openEditSheet);
   const clearError = useTasksStore((s) => s.clearError);
 
   const dateLabel = formatHeaderDate();
   const greeting = getGreeting();
 
-  const { overdueTasks, todayTasks, todayPendingCount, todayDoneCount, todayProgress } = useMemo(
-    () => partitionTasks(tasks),
-    [tasks]
-  );
+  const {
+    overdueTasks,
+    todayTasks,
+    todayRoutineGroups,
+    todayPendingCount,
+    todayDoneCount,
+    todayProgress,
+  } = useMemo(() => partitionTasks(tasks), [tasks]);
 
-  const pendingToday = useMemo(() => todayTasks.filter((t) => t.doneAt === null), [todayTasks]);
   const doneToday = useMemo(() => todayTasks.filter((t) => t.doneAt !== null), [todayTasks]);
 
   const hasAnyTodayOrOverdue = overdueTasks.length > 0 || todayTasks.length > 0;
@@ -78,7 +99,8 @@ export default function TodayScreen() {
           <CheckCircle2 size={30} color={colors.ok} />
           <Text style={[styles.emptyTitle, { color: colors.ink }]}>Sab saaf</Text>
           <Text style={[styles.emptySub, { color: colors.mute }]}>
-            Plus dabake naya kaam jodo. Har task local SQLite me turant save hoga.
+            Plus dabake Hinglish me likho jaise &quot;Kal subah 9 baje bill&quot; ya seedha task
+            jodo.
           </Text>
 
           <Pressable
@@ -111,17 +133,22 @@ export default function TodayScreen() {
                   onDelete={(id) => void deleteTask(id)}
                   onToggleAlarm={(id) => void toggleTaskAlarm(id)}
                   onSnooze={(id) => void snoozeTask(id)}
+                  onPress={openEditSheet}
                 />
               ))}
             </View>
           ) : null}
 
-          {pendingToday.length > 0 ? (
-            <View style={styles.section}>
-              {overdueTasks.length > 0 ? (
-                <Text style={[styles.sectionTitle, { color: colors.mute }]}>Aaj ke kaam</Text>
-              ) : null}
-              {pendingToday.map((task) => (
+          {todayRoutineGroups.map((group) => (
+            <View key={group.key} style={styles.section}>
+              <View style={styles.routineHeader}>
+                <RoutineBlockIcon groupKey={group.key} color={colors.mute} />
+                <Text style={[styles.routineTitle, { color: colors.mute }]}>{group.title}</Text>
+                <Text style={[styles.routineCount, { color: colors.mute }]}>
+                  {group.tasks.length}
+                </Text>
+              </View>
+              {group.tasks.map((task) => (
                 <TaskRow
                   key={task.id}
                   task={task}
@@ -129,10 +156,11 @@ export default function TodayScreen() {
                   onDelete={(id) => void deleteTask(id)}
                   onToggleAlarm={(id) => void toggleTaskAlarm(id)}
                   onSnooze={(id) => void snoozeTask(id)}
+                  onPress={openEditSheet}
                 />
               ))}
             </View>
-          ) : null}
+          ))}
 
           {doneToday.length > 0 ? (
             <View style={styles.section}>
@@ -145,13 +173,14 @@ export default function TodayScreen() {
                   task={task}
                   onToggleDone={(id) => void toggleTaskDone(id)}
                   onDelete={(id) => void deleteTask(id)}
+                  onPress={openEditSheet}
                 />
               ))}
             </View>
           ) : null}
 
           <Text style={[styles.swipeHint, { color: colors.mute }]}>
-            Right swipe se done, left swipe se delete
+            Tap se edit · Right swipe se done · Left swipe se delete
           </Text>
         </>
       )}
@@ -208,6 +237,20 @@ const styles = StyleSheet.create({
     ...typography.section,
     marginBottom: spacing.sm,
     marginLeft: spacing.xs,
+  },
+  routineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    marginBottom: spacing.sm,
+    marginLeft: spacing.xs,
+  },
+  routineTitle: {
+    ...typography.section,
+  },
+  routineCount: {
+    ...typography.caption,
+    fontWeight: '600',
   },
   emptyCard: {
     marginTop: spacing.md,

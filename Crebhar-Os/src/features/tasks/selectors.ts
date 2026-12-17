@@ -1,6 +1,26 @@
-import { extractDateKeyFromIso, formatDayHeading, formatLocalDateKey } from '@/core/utils/date';
+import {
+  deriveRoutineBlockKey,
+  extractDateKeyFromIso,
+  extractTimeFromIso,
+  formatDayHeading,
+  formatLocalDateKey,
+} from '@/core/utils/date';
 
-import type { Task, TaskPartitions, UpcomingGroup } from './types';
+import type {
+  RoutineBlockGroup,
+  Task,
+  TaskPartitions,
+  TodayRoutineGroupKey,
+  UpcomingGroup,
+} from './types';
+
+const ROUTINE_ORDER: { key: TodayRoutineGroupKey; title: string }[] = [
+  { key: 'morning', title: 'Subah' },
+  { key: 'afternoon', title: 'Dopahar' },
+  { key: 'evening', title: 'Shaam' },
+  { key: 'night', title: 'Raat' },
+  { key: 'anytime', title: 'Bina time' },
+];
 
 function compareTasks(a: Task, b: Task): number {
   const aDone = a.doneAt !== null;
@@ -23,6 +43,19 @@ function compareTasks(a: Task, b: Task): number {
   }
 
   return b.id - a.id;
+}
+
+function resolveRoutineGroupKey(task: Task): TodayRoutineGroupKey {
+  if (
+    task.block === 'morning' ||
+    task.block === 'afternoon' ||
+    task.block === 'evening' ||
+    task.block === 'night'
+  ) {
+    return task.block;
+  }
+  const derived = deriveRoutineBlockKey(extractTimeFromIso(task.dueAt));
+  return derived ?? 'anytime';
 }
 
 export function partitionTasks(
@@ -60,6 +93,26 @@ export function partitionTasks(
   overdueTasks.sort(compareTasks);
   todayTasks.sort(compareTasks);
 
+  const pendingBuckets: Record<TodayRoutineGroupKey, Task[]> = {
+    morning: [],
+    afternoon: [],
+    evening: [],
+    night: [],
+    anytime: [],
+  };
+
+  for (const task of todayTasks) {
+    if (task.doneAt !== null) continue;
+    const key = resolveRoutineGroupKey(task);
+    pendingBuckets[key].push(task);
+  }
+
+  const todayRoutineGroups: RoutineBlockGroup[] = ROUTINE_ORDER.map(({ key, title }) => ({
+    key,
+    title,
+    tasks: pendingBuckets[key],
+  })).filter((group) => group.tasks.length > 0);
+
   const upcomingGroups: UpcomingGroup[] = Array.from(upcomingMap.entries())
     .sort(([aKey], [bKey]) => aKey.localeCompare(bKey))
     .map(([dateKey, list]) => ({
@@ -75,6 +128,7 @@ export function partitionTasks(
   return {
     overdueTasks,
     todayTasks,
+    todayRoutineGroups,
     todayPendingCount,
     todayDoneCount,
     todayProgress,

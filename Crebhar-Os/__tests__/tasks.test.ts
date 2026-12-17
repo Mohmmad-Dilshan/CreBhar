@@ -81,6 +81,7 @@ describe('partitionTasks selector', () => {
 
     // Today includes today dated + undated; pending sorted before done
     expect(res.todayTasks.map((t) => t.id)).toEqual([3, 5, 4]);
+    expect(res.todayRoutineGroups.map((g) => g.title)).toEqual(['Shaam', 'Bina time']);
     expect(res.todayPendingCount).toBe(2);
     expect(res.todayDoneCount).toBe(1);
     expect(res.todayProgress).toBeCloseTo(1 / 3);
@@ -155,5 +156,63 @@ describe('useTasksStore persistence and rollback', () => {
     expect(result).toBe(false);
     expect(useTasksStore.getState().tasks[0]?.doneAt).toBeNull();
     expect(useTasksStore.getState().error).toBe('SQLite disk error');
+  });
+
+  it('spawns next repeat occurrence when completing a repeating task and keeps old in history', async () => {
+    const repeating = makeTask({
+      id: 40,
+      title: 'Paani pina',
+      dueAt: '2026-12-17T08:00:00',
+      block: 'morning',
+      repeatRule: 'daily',
+      alarmOn: false,
+      doneAt: null,
+    });
+    const completedOld = { ...repeating, doneAt: '2026-12-17T08:05:00.000Z' };
+    const nextSpawned = makeTask({
+      id: 41,
+      title: 'Paani pina',
+      dueAt: '2026-12-18T08:00:00',
+      block: 'morning',
+      repeatRule: 'daily',
+      alarmOn: false,
+      doneAt: null,
+    });
+
+    useTasksStore.setState({ tasks: [repeating], hydrated: true });
+    jest.spyOn(repo, 'setTaskDoneState').mockResolvedValueOnce(completedOld);
+    const createSpy = jest.spyOn(repo, 'createTaskRecord').mockResolvedValueOnce(nextSpawned);
+
+    await useTasksStore.getState().toggleTaskDone(40);
+    const all = useTasksStore.getState().tasks;
+
+    expect(all).toHaveLength(2);
+    expect(all.find((t) => t.id === 40)?.doneAt).not.toBeNull();
+    expect(all.find((t) => t.id === 41)?.dueAt).toBe('2026-12-18T08:00:00');
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        explicitDueAt: '2026-12-18T08:00:00',
+        repeatRule: 'daily',
+      })
+    );
+  });
+
+  it('updates an existing task via updateTask', async () => {
+    const original = makeTask({ id: 50, title: 'Old title', alarmOn: false });
+    const updated = makeTask({ id: 50, title: 'Updated title', priority: 2, alarmOn: false });
+    useTasksStore.setState({ tasks: [original], hydrated: true });
+
+    jest.spyOn(repo, 'updateTaskRecord').mockResolvedValueOnce(updated);
+
+    const res = await useTasksStore.getState().updateTask(50, {
+      title: 'Updated title',
+      dayChoice: 'today',
+      timeHHMM: '18:00',
+      priority: 2,
+      alarmOn: false,
+    });
+
+    expect(res?.title).toBe('Updated title');
+    expect(useTasksStore.getState().tasks[0]?.priority).toBe(2);
   });
 });

@@ -1,6 +1,14 @@
 export type TaskPriority = 0 | 1 | 2;
 
-export type DayChipChoice = 'today' | 'tomorrow' | 'dayAfter' | 'none';
+export type DayChipChoice = 'today' | 'tomorrow' | 'dayAfter' | 'custom' | 'none';
+
+export type TodayRoutineGroupKey = 'morning' | 'afternoon' | 'evening' | 'night' | 'anytime';
+
+export interface RoutineBlockGroup {
+  key: TodayRoutineGroupKey;
+  title: string;
+  tasks: Task[];
+}
 
 export interface Task {
   id: number;
@@ -27,8 +35,11 @@ export interface CreateTaskInput {
   title: string;
   notes?: string | null;
   dayChoice: DayChipChoice;
+  customDateKey?: string | null;
+  explicitDueAt?: string | null;
   timeHHMM: string;
   priority: TaskPriority;
+  repeatRule?: string | null;
   alarmOn: boolean;
 }
 
@@ -41,6 +52,7 @@ export interface UpcomingGroup {
 export interface TaskPartitions {
   overdueTasks: Task[];
   todayTasks: Task[];
+  todayRoutineGroups: RoutineBlockGroup[];
   todayPendingCount: number;
   todayDoneCount: number;
   todayProgress: number;

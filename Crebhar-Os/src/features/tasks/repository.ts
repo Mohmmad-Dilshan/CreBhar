@@ -1,7 +1,12 @@
 import { asc, eq } from 'drizzle-orm';
 
 import { getDb, tasks, type CrebharDatabase, type TaskRowRecord } from '@/core/db';
-import { buildLocalIsoDateTime, deriveRoutineBlockKey } from '@/core/utils/date';
+import {
+  buildLocalIsoDateTime,
+  deriveRoutineBlockKey,
+  extractTimeFromIso,
+  normalizeTimeHHMM,
+} from '@/core/utils/date';
 
 import type { CreateTaskInput, DayChipChoice, Task, TaskPriority } from './types';
 
@@ -40,6 +45,37 @@ function dayChoiceToOffset(choice: DayChipChoice): number | null {
   return null;
 }
 
+function resolveDueAtAndBlock(
+  input: CreateTaskInput,
+  referenceDate: Date
+): { dueAt: string | null; block: string | null } {
+  if (input.explicitDueAt !== undefined) {
+    const time = extractTimeFromIso(input.explicitDueAt);
+    return {
+      dueAt: input.explicitDueAt,
+      block: deriveRoutineBlockKey(time),
+    };
+  }
+  if (input.dayChoice === 'none') {
+    return { dueAt: null, block: null };
+  }
+  if (input.dayChoice === 'custom' && input.customDateKey) {
+    const cleanTime = normalizeTimeHHMM(input.timeHHMM);
+    return {
+      dueAt: `${input.customDateKey}T${cleanTime}:00`,
+      block: deriveRoutineBlockKey(cleanTime),
+    };
+  }
+  const offset = dayChoiceToOffset(input.dayChoice);
+  if (offset === null) {
+    return { dueAt: null, block: null };
+  }
+  return {
+    dueAt: buildLocalIsoDateTime(offset, input.timeHHMM, referenceDate),
+    block: deriveRoutineBlockKey(input.timeHHMM),
+  };
+}
+
 export async function listAllTasks(database?: CrebharDatabase): Promise<Task[]> {
   const db = database ?? (await getDb());
   const rows = await db.select().from(tasks).orderBy(asc(tasks.id));
@@ -57,10 +93,7 @@ export async function createTaskRecord(
   }
 
   const db = database ?? (await getDb());
-  const offset = dayChoiceToOffset(input.dayChoice);
-  const dueAt =
-    offset === null ? null : buildLocalIsoDateTime(offset, input.timeHHMM, referenceDate);
-  const block = offset === null ? null : deriveRoutineBlockKey(input.timeHHMM);
+  const { dueAt, block } = resolveDueAtAndBlock(input, referenceDate);
   const nowIso = new Date().toISOString();
   const cleanNotes = input.notes?.trim() ? input.notes.trim() : null;
 
@@ -72,7 +105,8 @@ export async function createTaskRecord(
       dueAt,
       block,
       priority: input.priority,
-      alarmOn: input.alarmOn,
+      repeatRule: input.repeatRule ?? null,
+      alarmOn: dueAt ? input.alarmOn : false,
       doneAt: null,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -84,6 +118,43 @@ export async function createTaskRecord(
     throw new Error('Task save nahi ho paya');
   }
   return mapRecordToTask(row);
+}
+
+export async function updateTaskRecord(
+  taskId: number,
+  input: CreateTaskInput,
+  notifId: string | null,
+  database?: CrebharDatabase,
+  referenceDate: Date = new Date()
+): Promise<Task | null> {
+  const trimmedTitle = input.title.trim();
+  if (!trimmedTitle) {
+    throw new Error('Task title khali nahi ho sakta');
+  }
+
+  const db = database ?? (await getDb());
+  const { dueAt, block } = resolveDueAtAndBlock(input, referenceDate);
+  const nowIso = new Date().toISOString();
+  const cleanNotes = input.notes?.trim() ? input.notes.trim() : null;
+
+  const updated = await db
+    .update(tasks)
+    .set({
+      title: trimmedTitle,
+      notes: cleanNotes,
+      dueAt,
+      block,
+      priority: input.priority,
+      repeatRule: input.repeatRule ?? null,
+      alarmOn: dueAt ? input.alarmOn : false,
+      notifId,
+      updatedAt: nowIso,
+    })
+    .where(eq(tasks.id, taskId))
+    .returning();
+
+  const row = updated[0];
+  return row ? mapRecordToTask(row) : null;
 }
 
 export async function setTaskDoneState(

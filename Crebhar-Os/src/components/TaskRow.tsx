@@ -1,4 +1,4 @@
-import { Bell, BellOff, Check, Clock, Trash2 } from 'lucide-react-native';
+import { Bell, BellOff, Check, Clock, Repeat, Trash2 } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { extractTimeFromIso, formatTime12h } from '@/core/utils/date';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
-import type { Task } from '@/features/tasks';
+import { formatRepeatLabel, type Task } from '@/features/tasks';
 
 const SWIPE_THRESHOLD = 88;
 const SWIPE_MAX = 132;
@@ -26,9 +26,17 @@ interface TaskRowProps {
   onDelete: (taskId: number) => void;
   onToggleAlarm?: (taskId: number) => void;
   onSnooze?: (taskId: number) => void;
+  onPress?: (task: Task) => void;
 }
 
-export function TaskRow({ task, onToggleDone, onDelete, onToggleAlarm, onSnooze }: TaskRowProps) {
+export function TaskRow({
+  task,
+  onToggleDone,
+  onDelete,
+  onToggleAlarm,
+  onSnooze,
+  onPress,
+}: TaskRowProps) {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const isDone = task.doneAt !== null;
@@ -50,6 +58,7 @@ export function TaskRow({ task, onToggleDone, onDelete, onToggleAlarm, onSnooze 
 
   const timeHHMM = extractTimeFromIso(task.dueAt);
   const timeLabel = timeHHMM ? formatTime12h(timeHHMM) : 'Bina time';
+  const repeatLabel = formatRepeatLabel(task.repeatRule);
 
   const handleToggle = () => {
     void triggerLightHaptic();
@@ -182,7 +191,15 @@ export function TaskRow({ task, onToggleDone, onDelete, onToggleAlarm, onSnooze 
             </Animated.View>
           </Pressable>
 
-          <View style={styles.textColumn}>
+          <Pressable
+            onPress={() => {
+              if (!onPress) return;
+              void triggerSelectionHaptic();
+              onPress(task);
+            }}
+            disabled={!onPress}
+            style={styles.textColumn}
+          >
             <Text
               numberOfLines={2}
               style={[
@@ -198,13 +215,19 @@ export function TaskRow({ task, onToggleDone, onDelete, onToggleAlarm, onSnooze 
 
             <View style={styles.metaRow}>
               <Text style={[styles.metaText, { color: colors.mute }]}>{timeLabel}</Text>
+              {repeatLabel ? (
+                <View style={styles.repeatTag}>
+                  <Repeat size={11} color={colors.accent} strokeWidth={2.3} />
+                  <Text style={[styles.repeatText, { color: colors.accent }]}>{repeatLabel}</Text>
+                </View>
+              ) : null}
               {task.notes ? (
                 <Text numberOfLines={1} style={[styles.notePreview, { color: colors.mute }]}>
                   · {task.notes}
                 </Text>
               ) : null}
             </View>
-          </View>
+          </Pressable>
 
           {!isDone && task.dueAt && onSnooze ? (
             <Pressable
@@ -309,6 +332,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 3,
+    paddingVertical: 2,
   },
   title: {
     ...typography.bodyStrong,
@@ -320,6 +344,15 @@ const styles = StyleSheet.create({
   },
   metaText: {
     ...typography.caption,
+  },
+  repeatTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  repeatText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   snoozePill: {
     minHeight: 32,

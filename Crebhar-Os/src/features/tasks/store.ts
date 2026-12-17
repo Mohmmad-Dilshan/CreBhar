@@ -12,6 +12,7 @@ import {
   formatLocalIsoFromDate,
 } from '@/core/utils/date';
 
+import { computeNextRepeatDueAt } from './repeat';
 import {
   createTaskRecord,
   deleteTaskRecord,
@@ -20,6 +21,7 @@ import {
   setTaskDoneState,
   updateTaskAlarmFields,
   updateTaskNotifId,
+  updateTaskRecord,
 } from './repository';
 import type { CreateTaskInput, DayChipChoice, Task } from './types';
 
@@ -37,9 +39,12 @@ interface TasksState {
   toast: ToastState | null;
   addSheetOpen: boolean;
   addSheetDefaultDay: DayChipChoice;
+  editingTask: Task | null;
+  sheetSession: number;
 
   hydrate: () => Promise<void>;
   addTask: (input: CreateTaskInput) => Promise<Task | null>;
+  updateTask: (taskId: number, input: CreateTaskInput) => Promise<Task | null>;
   toggleTaskDone: (taskId: number) => Promise<boolean>;
   toggleTaskAlarm: (taskId: number) => Promise<boolean>;
   snoozeTask: (taskId: number, minutes?: number) => Promise<Task | null>;
@@ -47,6 +52,7 @@ interface TasksState {
   deleteTask: (taskId: number) => Promise<void>;
   undoDelete: () => Promise<void>;
   openAddSheet: (defaultDay?: DayChipChoice) => void;
+  openEditSheet: (task: Task) => void;
   closeAddSheet: () => void;
   showToast: (message: string) => void;
   clearToast: () => void;
@@ -62,6 +68,8 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   toast: null,
   addSheetOpen: false,
   addSheetDefaultDay: 'today',
+  editingTask: null,
+  sheetSession: 0,
 
   hydrate: async () => {
     if (get().loading) return;
@@ -70,7 +78,6 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       const items = await listAllTasks();
       set({ tasks: items, hydrated: true, loading: false });
 
-      // Sync alarms with SQLite on every startup / after device reboot
       await rescheduleAllTaskAlarms(items, async (id, nextNotifId) => {
         const updated = await updateTaskNotifId(id, nextNotifId);
         if (updated) {
@@ -107,6 +114,36 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       return created;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Task save nahi ho paya';
+      set({ error: message });
+      return null;
+    }
+  },
+
+  updateTask: async (taskId, input) => {
+    const existing = get().tasks.find((t) => t.id === taskId);
+    if (!existing) return null;
+
+    set({ error: null });
+    try {
+      await cancelTaskAlarm(existing.notifId);
+      let updated = await updateTaskRecord(taskId, input, null);
+      if (!updated) return null;
+
+      if (updated.alarmOn && updated.dueAt && updated.doneAt === null) {
+        const nextNotifId = await scheduleTaskAlarm(updated);
+        if (nextNotifId) {
+          updated = (await updateTaskNotifId(taskId, nextNotifId)) ?? updated;
+        }
+      }
+
+      const finalTask = updated;
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === taskId ? finalTask : t)),
+        toast: { message: 'Task update ho gaya', undoAvailable: false },
+      }));
+      return finalTask;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Task update nahi ho paya';
       set({ error: message });
       return null;
     }
@@ -150,6 +187,47 @@ export const useTasksStore = create<TasksState>((set, get) => ({
           tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
         }));
       }
+
+      // Spawn next occurrence when completing a repeating task (old stays in done history)
+      if (nextDone && existing.repeatRule) {
+        const nextDueAt = computeNextRepeatDueAt(existing.dueAt, existing.repeatRule);
+        if (nextDueAt) {
+          const alreadyExists = get().tasks.some(
+            (t) =>
+              t.doneAt === null &&
+              t.title === existing.title &&
+              t.dueAt === nextDueAt &&
+              t.repeatRule === existing.repeatRule
+          );
+
+          if (!alreadyExists) {
+            let spawned = await createTaskRecord({
+              title: existing.title,
+              notes: existing.notes,
+              dayChoice: 'custom',
+              explicitDueAt: nextDueAt,
+              timeHHMM: extractTimeFromIso(nextDueAt) ?? '09:00',
+              priority: existing.priority,
+              repeatRule: existing.repeatRule,
+              alarmOn: existing.alarmOn,
+            });
+            if (spawned.alarmOn && spawned.dueAt) {
+              const notifId = await scheduleTaskAlarm(spawned);
+              if (notifId) {
+                spawned = (await updateTaskNotifId(spawned.id, notifId)) ?? spawned;
+              }
+            }
+            set((state) => ({
+              tasks: [...state.tasks, spawned],
+              toast: {
+                message: 'Done! Agla repeat schedule ho gaya',
+                undoAvailable: false,
+              },
+            }));
+          }
+        }
+      }
+
       return nextDone;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Update save nahi hua';
@@ -307,11 +385,24 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   },
 
   openAddSheet: (defaultDay = 'today') => {
-    set({ addSheetOpen: true, addSheetDefaultDay: defaultDay });
+    set((state) => ({
+      addSheetOpen: true,
+      addSheetDefaultDay: defaultDay,
+      editingTask: null,
+      sheetSession: state.sheetSession + 1,
+    }));
+  },
+
+  openEditSheet: (task) => {
+    set((state) => ({
+      addSheetOpen: true,
+      editingTask: task,
+      sheetSession: state.sheetSession + 1,
+    }));
   },
 
   closeAddSheet: () => {
-    set({ addSheetOpen: false });
+    set({ addSheetOpen: false, editingTask: null });
   },
 
   showToast: (message) => {

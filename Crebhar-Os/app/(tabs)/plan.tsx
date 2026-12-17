@@ -17,6 +17,7 @@ export default function PlanScreen() {
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
+  const openEditSheet = useTasksStore((s) => s.openEditSheet);
 
   const { upcomingGroups } = useMemo(() => partitionTasks(tasks), [tasks]);
 
@@ -77,6 +78,7 @@ export default function PlanScreen() {
                 onDelete={(id) => void deleteTask(id)}
                 onToggleAlarm={(id) => void toggleTaskAlarm(id)}
                 onSnooze={(id) => void snoozeTask(id)}
+                onPress={openEditSheet}
               />
             ))}
           </View>
