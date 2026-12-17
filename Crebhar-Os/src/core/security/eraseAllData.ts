@@ -1,20 +1,29 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cancelAllScheduledNotificationsAsync } from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import {
   accounts,
+  agentMessages,
+  applications,
   bills,
   budgets,
   categories,
+  certifications,
   checklistItems,
   checklists,
   docFiles,
   docFolders,
   documents,
   education,
+  exams,
+  focusSessions,
   getDb,
   goals,
+  habitLogs,
+  habits,
+  homeItems,
   ideas,
   importantDays,
   loans,
@@ -23,9 +32,17 @@ import {
   notes,
   profile,
   profileFields,
+  projects,
   settings,
+  skills,
+  studySessions,
+  subjects,
   tasks,
+  timeEntries,
   transactions,
+  tripItems,
+  trips,
+  workLogs,
   workspaces,
   type CrebharDatabase,
 } from '@/core/db';
@@ -54,6 +71,22 @@ export async function eraseAllCrebharData(database?: CrebharDatabase): Promise<v
 
   const db = database ?? (await getDb());
   await db.transaction(async (tx) => {
+    await tx.delete(agentMessages);
+    await tx.delete(homeItems);
+    await tx.delete(tripItems);
+    await tx.delete(trips);
+    await tx.delete(workLogs);
+    await tx.delete(timeEntries);
+    await tx.delete(projects);
+    await tx.delete(applications);
+    await tx.delete(skills);
+    await tx.delete(certifications);
+    await tx.delete(exams);
+    await tx.delete(studySessions);
+    await tx.delete(subjects);
+    await tx.delete(habitLogs);
+    await tx.delete(habits);
+    await tx.delete(focusSessions);
     await tx.delete(checklistItems);
     await tx.delete(checklists);
     await tx.delete(notes);
@@ -81,6 +114,13 @@ export async function eraseAllCrebharData(database?: CrebharDatabase): Promise<v
 
   clearAllPrivateVaultFiles();
   await wipeVaultSecurityKeys();
+  if (Platform.OS !== 'web') {
+    try {
+      await SecureStore.deleteItemAsync('crebhar_llm_api_key_v1');
+    } catch {
+      // Ignore if unset
+    }
+  }
 
   try {
     await AsyncStorage.clear();

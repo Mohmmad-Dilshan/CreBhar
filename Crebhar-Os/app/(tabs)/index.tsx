@@ -99,7 +99,7 @@ export default function TodayScreen() {
         workspaceId: activeWriteWsId,
       });
       showToast(`Focus ${mins} min start ho gaya`);
-      router.push('/(tabs)/focus');
+      router.push('/focus');
       return;
     }
     if (suggestion.kind === 'money' && suggestion.moneyAmountRupees) {

@@ -14,6 +14,7 @@ import {
   Shield,
   Sparkles,
   Target,
+  Timer,
   User,
   Wallet,
 } from 'lucide-react-native';
@@ -36,12 +37,14 @@ type LiveRoute =
   | '/ideas'
   | '/notes'
   | '/checklists'
+  | '/focus'
   | '/habits'
   | '/stats'
   | '/study'
   | '/work'
   | '/travel'
-  | '/home';
+  | '/home'
+  | '/(tabs)/agent';
 
 interface HubTile {
   id: string;
@@ -132,6 +135,14 @@ const TILES: HubTile[] = [
     renderIcon: (c) => <ClipboardCheck size={20} color={c} />,
   },
   {
+    id: 'focus',
+    title: 'Focus Timer',
+    subtitle: '25 / 50 / 5 Pomodoro + alarm',
+    badge: 'Live in v1.1',
+    route: '/focus',
+    renderIcon: (c) => <Timer size={20} color={c} />,
+  },
+  {
     id: 'habits',
     toggleKey: 'habits',
     title: 'Habits',
@@ -189,8 +200,9 @@ const TILES: HubTile[] = [
     id: 'agent',
     toggleKey: 'agent',
     title: 'Personal Agent',
-    subtitle: 'Offline Hinglish commands',
-    badge: 'v2.0',
+    subtitle: 'Offline rules + optional LLM',
+    badge: 'Live in v2.0–2.1',
+    route: '/(tabs)/agent',
     renderIcon: (c) => <Sparkles size={20} color={c} />,
   },
 ];

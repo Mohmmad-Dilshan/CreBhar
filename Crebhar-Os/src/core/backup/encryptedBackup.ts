@@ -5,17 +5,25 @@ import { Platform } from 'react-native';
 
 import {
   accounts,
+  agentMessages,
+  applications,
   bills,
   budgets,
   categories,
+  certifications,
   checklistItems,
   checklists,
   docFiles,
   docFolders,
   documents,
   education,
+  exams,
+  focusSessions,
   getDb,
   goals,
+  habitLogs,
+  habits,
+  homeItems,
   ideas,
   importantDays,
   loans,
@@ -24,14 +32,25 @@ import {
   notes,
   profile,
   profileFields,
+  projects,
   settings,
+  skills,
+  studySessions,
+  subjects,
   tasks,
+  timeEntries,
   transactions,
+  tripItems,
+  trips,
+  workLogs,
   workspaces,
   type AccountRowRecord,
+  type AgentMessageRowRecord,
+  type ApplicationRowRecord,
   type BillRowRecord,
   type BudgetRowRecord,
   type CategoryRowRecord,
+  type CertificationRowRecord,
   type ChecklistItemRowRecord,
   type ChecklistRowRecord,
   type CrebharDatabase,
@@ -39,7 +58,12 @@ import {
   type DocFolderRowRecord,
   type DocumentRowRecord,
   type EducationRowRecord,
+  type ExamRowRecord,
+  type FocusSessionRowRecord,
   type GoalRowRecord,
+  type HabitLogRowRecord,
+  type HabitRowRecord,
+  type HomeItemRowRecord,
   type IdeaRowRecord,
   type ImportantDayRowRecord,
   type LoanRowRecord,
@@ -48,8 +72,16 @@ import {
   type NoteRowRecord,
   type ProfileFieldRowRecord,
   type ProfileRowRecord,
+  type ProjectRowRecord,
+  type SkillRowRecord,
+  type StudySessionRowRecord,
+  type SubjectRowRecord,
   type TaskRowRecord,
+  type TimeEntryRowRecord,
   type TransactionRowRecord,
+  type TripItemRowRecord,
+  type TripRowRecord,
+  type WorkLogRowRecord,
   type WorkspaceRowRecord,
 } from '@/core/db';
 import { schedule30DayBackupReminder } from '@/core/notifications';
@@ -89,6 +121,22 @@ export interface CrebharBackupSnapshot {
     notes?: NoteRowRecord[];
     checklists?: ChecklistRowRecord[];
     checklistItems?: ChecklistItemRowRecord[];
+    focusSessions?: FocusSessionRowRecord[];
+    habits?: HabitRowRecord[];
+    habitLogs?: HabitLogRowRecord[];
+    subjects?: SubjectRowRecord[];
+    studySessions?: StudySessionRowRecord[];
+    exams?: ExamRowRecord[];
+    certifications?: CertificationRowRecord[];
+    skills?: SkillRowRecord[];
+    applications?: ApplicationRowRecord[];
+    projects?: ProjectRowRecord[];
+    timeEntries?: TimeEntryRowRecord[];
+    workLogs?: WorkLogRowRecord[];
+    trips?: TripRowRecord[];
+    tripItems?: TripItemRowRecord[];
+    homeItems?: HomeItemRowRecord[];
+    agentMessages?: AgentMessageRowRecord[];
   };
 }
 
@@ -169,6 +217,22 @@ export async function collectBackupSnapshot(
     noteRows,
     checklistRows,
     checklistItemRows,
+    focusRows,
+    habitRows,
+    habitLogRows,
+    subjectRows,
+    studySessionRows,
+    examRows,
+    certRows,
+    skillRows,
+    appRows,
+    projectRows,
+    timeEntryRows,
+    workLogRows,
+    tripRows,
+    tripItemRows,
+    homeItemRows,
+    agentMsgRows,
   ] = await Promise.all([
     db.select().from(tasks),
     db.select().from(settings),
@@ -193,6 +257,22 @@ export async function collectBackupSnapshot(
     db.select().from(notes),
     db.select().from(checklists),
     db.select().from(checklistItems),
+    db.select().from(focusSessions),
+    db.select().from(habits),
+    db.select().from(habitLogs),
+    db.select().from(subjects),
+    db.select().from(studySessions),
+    db.select().from(exams),
+    db.select().from(certifications),
+    db.select().from(skills),
+    db.select().from(applications),
+    db.select().from(projects),
+    db.select().from(timeEntries),
+    db.select().from(workLogs),
+    db.select().from(trips),
+    db.select().from(tripItems),
+    db.select().from(homeItems),
+    db.select().from(agentMessages),
   ]);
 
   return {
@@ -222,6 +302,22 @@ export async function collectBackupSnapshot(
       notes: noteRows,
       checklists: checklistRows,
       checklistItems: checklistItemRows,
+      focusSessions: focusRows,
+      habits: habitRows,
+      habitLogs: habitLogRows,
+      subjects: subjectRows,
+      studySessions: studySessionRows,
+      exams: examRows,
+      certifications: certRows,
+      skills: skillRows,
+      applications: appRows,
+      projects: projectRows,
+      timeEntries: timeEntryRows,
+      workLogs: workLogRows,
+      trips: tripRows,
+      tripItems: tripItemRows,
+      homeItems: homeItemRows,
+      agentMessages: agentMsgRows,
     },
   };
 }
@@ -341,6 +437,22 @@ export async function applySnapshotToDatabase(
   const t = snapshot.tables;
 
   await db.transaction(async (tx) => {
+    await tx.delete(agentMessages);
+    await tx.delete(homeItems);
+    await tx.delete(tripItems);
+    await tx.delete(trips);
+    await tx.delete(workLogs);
+    await tx.delete(timeEntries);
+    await tx.delete(projects);
+    await tx.delete(applications);
+    await tx.delete(skills);
+    await tx.delete(certifications);
+    await tx.delete(exams);
+    await tx.delete(studySessions);
+    await tx.delete(subjects);
+    await tx.delete(habitLogs);
+    await tx.delete(habits);
+    await tx.delete(focusSessions);
     await tx.delete(checklistItems);
     await tx.delete(checklists);
     await tx.delete(notes);
@@ -407,6 +519,22 @@ export async function applySnapshotToDatabase(
     if (t.notes?.length) await tx.insert(notes).values(t.notes);
     if (t.checklists?.length) await tx.insert(checklists).values(t.checklists);
     if (t.checklistItems?.length) await tx.insert(checklistItems).values(t.checklistItems);
+    if (t.focusSessions?.length) await tx.insert(focusSessions).values(t.focusSessions);
+    if (t.habits?.length) await tx.insert(habits).values(t.habits);
+    if (t.habitLogs?.length) await tx.insert(habitLogs).values(t.habitLogs);
+    if (t.subjects?.length) await tx.insert(subjects).values(t.subjects);
+    if (t.studySessions?.length) await tx.insert(studySessions).values(t.studySessions);
+    if (t.exams?.length) await tx.insert(exams).values(t.exams);
+    if (t.certifications?.length) await tx.insert(certifications).values(t.certifications);
+    if (t.skills?.length) await tx.insert(skills).values(t.skills);
+    if (t.applications?.length) await tx.insert(applications).values(t.applications);
+    if (t.projects?.length) await tx.insert(projects).values(t.projects);
+    if (t.timeEntries?.length) await tx.insert(timeEntries).values(t.timeEntries);
+    if (t.workLogs?.length) await tx.insert(workLogs).values(t.workLogs);
+    if (t.trips?.length) await tx.insert(trips).values(t.trips);
+    if (t.tripItems?.length) await tx.insert(tripItems).values(t.tripItems);
+    if (t.homeItems?.length) await tx.insert(homeItems).values(t.homeItems);
+    if (t.agentMessages?.length) await tx.insert(agentMessages).values(t.agentMessages);
   });
 }
 

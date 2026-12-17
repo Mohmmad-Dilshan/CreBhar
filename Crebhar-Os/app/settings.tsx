@@ -45,16 +45,23 @@ import { OPTIONAL_MODULE_META, useModuleTogglesStore } from '@/core/storage/modu
 import { loadLastBackupAt } from '@/core/storage/preferences';
 import { radius, spacing, THEME_LABELS, THEME_MODES, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { useAgentStore } from '@/features/agent';
 import { useChecklistsStore } from '@/features/checklists';
+import { useFocusStore } from '@/features/focus';
 import { useGoalsStore } from '@/features/goals';
+import { useHabitsStore } from '@/features/habits';
+import { useHomeStore } from '@/features/home';
 import { useIdeasStore } from '@/features/ideas';
 import { useMoneyStore } from '@/features/money';
 import { useNotesStore } from '@/features/notes';
 import { usePlannerStore } from '@/features/planner';
 import { useProfileStore } from '@/features/profile';
 import { useRemindersStore } from '@/features/reminders';
+import { useStudyStore } from '@/features/study';
 import { useTasksStore } from '@/features/tasks';
+import { useTravelStore } from '@/features/travel';
 import { useVaultStore } from '@/features/vault';
+import { useWorkStore } from '@/features/work';
 import { useWorkspacesStore } from '@/features/workspaces';
 
 export default function SettingsScreen() {
@@ -77,6 +84,13 @@ export default function SettingsScreen() {
   const hydrateIdeas = useIdeasStore((s) => s.hydrate);
   const hydrateNotes = useNotesStore((s) => s.hydrate);
   const hydrateChecklists = useChecklistsStore((s) => s.hydrate);
+  const hydrateFocus = useFocusStore((s) => s.hydrate);
+  const hydrateHabits = useHabitsStore((s) => s.hydrate);
+  const hydrateStudy = useStudyStore((s) => s.hydrate);
+  const hydrateWork = useWorkStore((s) => s.hydrate);
+  const hydrateTravel = useTravelStore((s) => s.hydrate);
+  const hydrateHome = useHomeStore((s) => s.hydrate);
+  const hydrateAgent = useAgentStore((s) => s.hydrate);
   const moduleToggles = useModuleTogglesStore((s) => s.toggles);
   const setModuleEnabled = useModuleTogglesStore((s) => s.setModuleEnabled);
   const resetModuleToggles = useModuleTogglesStore((s) => s.resetAll);
@@ -106,6 +120,13 @@ export default function SettingsScreen() {
       hydrateIdeas(),
       hydrateNotes(),
       hydrateChecklists(),
+      hydrateFocus(),
+      hydrateHabits(),
+      hydrateStudy(),
+      hydrateWork(),
+      hydrateTravel(),
+      hydrateHome(),
+      hydrateAgent(),
     ]);
   };
 

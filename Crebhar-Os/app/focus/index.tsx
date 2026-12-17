@@ -1,4 +1,5 @@
-import { Check, Play, Square, Timer } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { ArrowLeft, Check, Play, Square, Timer } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -25,6 +26,7 @@ const MODES: { mode: FocusMode; minutes: number; label: string }[] = [
 
 export default function FocusScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const activeTimer = useFocusStore((s) => s.activeTimer);
   const sessions = useFocusStore((s) => s.sessions);
   const startTimer = useFocusStore((s) => s.startTimer);
@@ -94,6 +96,9 @@ export default function FocusScreen() {
   return (
     <ScreenContainer>
       <View style={styles.header}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
+          <ArrowLeft size={20} color={colors.ink} />
+        </Pressable>
         <View style={styles.headerLeft}>
           <Text style={[styles.eyebrow, { color: colors.mute }]}>Ek kaam, poora dhyaan</Text>
           <Text style={[styles.title, { color: colors.ink }]}>Focus</Text>
@@ -268,8 +273,15 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    alignItems: 'center',
+    gap: spacing.sm,
     marginBottom: spacing.xl,
+  },
+  backBtn: {
+    minWidth: 40,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerLeft: { flex: 1 },
   eyebrow: { ...typography.caption },

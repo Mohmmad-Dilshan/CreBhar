@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v1.7 — All Part D Daily Life Extensions (v1.1–v1.7) completed; moving to Part E Personal Agent (v2.0–v2.1)
+**Current version:** v2.1 — Complete App Feature Set Implemented (`v0.1`–`v2.1`); ready for physical Android phone APK build & 7-day daily-use QA (`docs/BUILD-APK.md`)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -113,8 +113,8 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 
 ## Part E — Personal Agent
 
-- **v2.0 — Offline Rules Agent:** Chat + voice UI, workspace-aware Hinglish intent parser across modules, confirm cards, vault search, print shortcuts
-- **v2.1 — Optional LLM Agent:** Tool-calling over local DB, user API key in `expo-secure-store`, per-module toggles, strict privacy filtering (`docs/AGENT.md`)
+- [x] **v2.0 — Offline Rules Agent:** Chat + voice UI, workspace-aware Hinglish intent parser across modules, confirm cards, vault search, print shortcuts
+- [x] **v2.1 — Optional LLM Agent:** Tool-calling over local DB, user API key in `expo-secure-store`, per-module toggles, strict privacy filtering (`docs/AGENT.md`)
 
 ---
 

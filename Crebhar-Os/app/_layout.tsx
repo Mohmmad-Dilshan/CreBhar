@@ -15,6 +15,7 @@ import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
 import { useModuleTogglesStore } from '@/core/storage/moduleToggles';
 import { ThemeProvider, useTheme } from '@/core/theme';
+import { useAgentStore } from '@/features/agent';
 import { useChecklistsStore } from '@/features/checklists';
 import { useFocusStore } from '@/features/focus';
 import { useGoalsStore } from '@/features/goals';
@@ -50,6 +51,7 @@ function RootNavigator() {
   const hydrateWork = useWorkStore((s) => s.hydrate);
   const hydrateTravel = useTravelStore((s) => s.hydrate);
   const hydrateHome = useHomeStore((s) => s.hydrate);
+  const hydrateAgent = useAgentStore((s) => s.hydrate);
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
   const initReminders = useRemindersStore((s) => s.initialize);
@@ -90,7 +92,9 @@ function RootNavigator() {
     void hydrateWork();
     void hydrateTravel();
     void hydrateHome();
+    void hydrateAgent();
   }, [
+    hydrateAgent,
     hydrateChecklists,
     hydrateFocus,
     hydrateGoals,
@@ -228,6 +232,12 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="home/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="focus/index"
           options={{
             animation: 'slide_from_right',
           }}

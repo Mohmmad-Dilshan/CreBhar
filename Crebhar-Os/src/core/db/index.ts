@@ -2,6 +2,7 @@ export { getDb, getSqliteClient } from './client';
 export type { CrebharDatabase } from './client';
 export {
   accounts,
+  agentMessages,
   applications,
   bills,
   budgets,
@@ -42,6 +43,7 @@ export {
 } from './schema';
 export type {
   AccountRowRecord,
+  AgentMessageRowRecord,
   ApplicationRowRecord,
   BillRowRecord,
   BudgetRowRecord,

@@ -12,7 +12,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Aaj' }} />
       <Tabs.Screen name="plan" options={{ title: 'Plan' }} />
-      <Tabs.Screen name="focus" options={{ title: 'Focus' }} />
+      <Tabs.Screen name="agent" options={{ title: 'Agent' }} />
       <Tabs.Screen name="more" options={{ title: 'More' }} />
     </Tabs>
   );

@@ -434,6 +434,15 @@ export const homeItems = sqliteTable('home_items', {
   createdAt: text('created_at').notNull(),
 });
 
+export const agentMessages = sqliteTable('agent_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  role: text('role').notNull(), // user | assistant
+  text: text('text').notNull(),
+  intentJson: text('intent_json'),
+  mode: text('mode').notNull().default('rules'), // rules | llm
+  createdAt: text('created_at').notNull(),
+});
+
 export type TaskRowRecord = typeof tasks.$inferSelect;
 export type NewTaskRowRecord = typeof tasks.$inferInsert;
 export type ProfileRowRecord = typeof profile.$inferSelect;
@@ -472,3 +481,4 @@ export type WorkLogRowRecord = typeof workLogs.$inferSelect;
 export type TripRowRecord = typeof trips.$inferSelect;
 export type TripItemRowRecord = typeof tripItems.$inferSelect;
 export type HomeItemRowRecord = typeof homeItems.$inferSelect;
+export type AgentMessageRowRecord = typeof agentMessages.$inferSelect;

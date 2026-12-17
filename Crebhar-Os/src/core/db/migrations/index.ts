@@ -479,6 +479,17 @@ CREATE TABLE IF NOT EXISTS \`home_items\` (
 );
 `;
 
+const m0011 = `
+CREATE TABLE IF NOT EXISTS \`agent_messages\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`role\` text NOT NULL,
+	\`text\` text NOT NULL,
+	\`intent_json\` text,
+	\`mode\` text DEFAULT 'rules' NOT NULL,
+	\`created_at\` text NOT NULL
+);
+`;
+
 export const migrations = {
   journal: {
     entries: [
@@ -548,6 +559,12 @@ export const migrations = {
         tag: '0010_v16_home_items',
         breakpoints: true,
       },
+      {
+        idx: 11,
+        when: 1765998000000,
+        tag: '0011_v20_agent',
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
@@ -562,5 +579,6 @@ export const migrations = {
     m0008,
     m0009,
     m0010,
+    m0011,
   },
 };

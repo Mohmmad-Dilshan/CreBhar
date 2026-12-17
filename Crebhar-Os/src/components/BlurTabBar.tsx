@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router';
-import { Calendar, LayoutGrid, Plus, Sun, Timer } from 'lucide-react-native';
+import { Calendar, LayoutGrid, Plus, Sparkles, Sun } from 'lucide-react-native';
 import type { ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -20,14 +20,14 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 const ROUTE_META: Record<string, { label: string }> = {
   index: { label: 'Aaj' },
   plan: { label: 'Plan' },
-  focus: { label: 'Focus' },
+  agent: { label: 'Agent' },
   more: { label: 'More' },
 };
 
 function TabIcon({ name, color }: { name: string; color: string }) {
   if (name === 'index') return <Sun size={21} color={color} strokeWidth={2.1} />;
   if (name === 'plan') return <Calendar size={21} color={color} strokeWidth={2.1} />;
-  if (name === 'focus') return <Timer size={21} color={color} strokeWidth={2.1} />;
+  if (name === 'agent') return <Sparkles size={21} color={color} strokeWidth={2.1} />;
   return <LayoutGrid size={21} color={color} strokeWidth={2.1} />;
 }
 
