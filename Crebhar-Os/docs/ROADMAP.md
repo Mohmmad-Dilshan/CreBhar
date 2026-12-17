@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.2 — Tasks Core (code & checks ready; awaiting real-device Android APK QA before v0.3)
+**Current version:** v0.3 — Reminders & Alarm (code & checks ready; moving to v0.4 before final APK build)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -27,12 +27,12 @@ Test: App opens cleanly, all 4 themes switch and persist across restart, no cons
 Test: App kill karke kholo, tasks persisted hon (verify on real phone build).
 
 ### v0.3 — Reminders & Alarm
-- [ ] Notification permission flow (Hinglish copy)
-- [ ] Task time par notification / exact alarm
-- [ ] Alarm toggle per task + 10 min snooze
-- [ ] Reschedule on app start / device reboot (`RECEIVE_BOOT_COMPLETED`)
-- [ ] Android exact alarm permission + battery unrestricted onboarding guide
-Test: Phone locked + silent mode par bhi real device pe alarm baje.
+- [x] Notification permission flow (Hinglish modal copy + Settings status)
+- [x] Task time par notification / Android `alarmClock` exact alarm (`crebhar-alarms` channel)
+- [x] Alarm toggle per task + 10 min snooze (notification action + inline `+10m` pill)
+- [x] Reschedule on app start / device reboot (`RECEIVE_BOOT_COMPLETED` + startup sync)
+- [x] Android exact alarm permission + battery unrestricted onboarding guide + 5s test alarm
+Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on final phone build).
 
 ### v0.4 — Smart Daily Flow
 - [ ] Repeat tasks (daily, weekly days, monthly)
