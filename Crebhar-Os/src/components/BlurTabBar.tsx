@@ -1,6 +1,6 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { Calendar, LayoutGrid, Plus, Sun, Timer } from 'lucide-react-native';
 import type { ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import Animated, {
 
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { useTasksStore } from '@/features/tasks';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -32,7 +33,7 @@ function TabIcon({ name, color }: { name: string; color: string }) {
 
 export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
   const { colors, resolved } = useTheme();
-  const router = useRouter();
+  const openAddSheet = useTasksStore((s) => s.openAddSheet);
   const reducedMotion = useReducedMotion();
   const fabScale = useSharedValue(1);
 
@@ -41,6 +42,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
   }));
 
   const routes = state.routes;
+  const activeRouteName = routes[state.index]?.name;
   const leftRoutes = routes.slice(0, 2);
   const rightRoutes = routes.slice(2, 4);
 
@@ -81,7 +83,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
 
   const handleFabPress = () => {
     void triggerLightHaptic();
-    router.push('/add');
+    openAddSheet(activeRouteName === 'plan' ? 'tomorrow' : 'today');
   };
 
   const handleFabPressIn = () => {

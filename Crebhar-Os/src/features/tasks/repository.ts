@@ -1,0 +1,151 @@
+import { asc, eq } from 'drizzle-orm';
+
+import { getDb, tasks, type CrebharDatabase, type TaskRowRecord } from '@/core/db';
+import { buildLocalIsoDateTime, deriveRoutineBlockKey } from '@/core/utils/date';
+
+import type { CreateTaskInput, DayChipChoice, Task, TaskPriority } from './types';
+
+function toTaskPriority(val: number): TaskPriority {
+  if (val === 0 || val === 2) return val;
+  return 1;
+}
+
+export function mapRecordToTask(row: TaskRowRecord): Task {
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes ?? null,
+    dueAt: row.dueAt ?? null,
+    block: row.block ?? null,
+    priority: toTaskPriority(row.priority),
+    repeatRule: row.repeatRule ?? null,
+    alarmOn: Boolean(row.alarmOn),
+    notifId: row.notifId ?? null,
+    workspaceId: row.workspaceId ?? null,
+    categoryId: row.categoryId ?? null,
+    projectId: row.projectId ?? null,
+    tripId: row.tripId ?? null,
+    subjectId: row.subjectId ?? null,
+    module: row.module ?? null,
+    doneAt: row.doneAt ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function dayChoiceToOffset(choice: DayChipChoice): number | null {
+  if (choice === 'today') return 0;
+  if (choice === 'tomorrow') return 1;
+  if (choice === 'dayAfter') return 2;
+  return null;
+}
+
+export async function listAllTasks(database?: CrebharDatabase): Promise<Task[]> {
+  const db = database ?? (await getDb());
+  const rows = await db.select().from(tasks).orderBy(asc(tasks.id));
+  return rows.map(mapRecordToTask);
+}
+
+export async function createTaskRecord(
+  input: CreateTaskInput,
+  database?: CrebharDatabase,
+  referenceDate: Date = new Date()
+): Promise<Task> {
+  const trimmedTitle = input.title.trim();
+  if (!trimmedTitle) {
+    throw new Error('Task title khali nahi ho sakta');
+  }
+
+  const db = database ?? (await getDb());
+  const offset = dayChoiceToOffset(input.dayChoice);
+  const dueAt =
+    offset === null ? null : buildLocalIsoDateTime(offset, input.timeHHMM, referenceDate);
+  const block = offset === null ? null : deriveRoutineBlockKey(input.timeHHMM);
+  const nowIso = new Date().toISOString();
+  const cleanNotes = input.notes?.trim() ? input.notes.trim() : null;
+
+  const inserted = await db
+    .insert(tasks)
+    .values({
+      title: trimmedTitle,
+      notes: cleanNotes,
+      dueAt,
+      block,
+      priority: input.priority,
+      alarmOn: input.alarmOn,
+      doneAt: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    })
+    .returning();
+
+  const row = inserted[0];
+  if (!row) {
+    throw new Error('Task save nahi ho paya');
+  }
+  return mapRecordToTask(row);
+}
+
+export async function setTaskDoneState(
+  taskId: number,
+  done: boolean,
+  database?: CrebharDatabase
+): Promise<Task | null> {
+  const db = database ?? (await getDb());
+  const nowIso = new Date().toISOString();
+  const nextDoneAt = done ? nowIso : null;
+
+  const updated = await db
+    .update(tasks)
+    .set({
+      doneAt: nextDoneAt,
+      updatedAt: nowIso,
+    })
+    .where(eq(tasks.id, taskId))
+    .returning();
+
+  const row = updated[0];
+  return row ? mapRecordToTask(row) : null;
+}
+
+export async function deleteTaskRecord(
+  taskId: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const deleted = await db.delete(tasks).where(eq(tasks.id, taskId)).returning({ id: tasks.id });
+  return deleted.length > 0;
+}
+
+export async function restoreTaskRecord(task: Task, database?: CrebharDatabase): Promise<Task> {
+  const db = database ?? (await getDb());
+  const inserted = await db
+    .insert(tasks)
+    .values({
+      id: task.id,
+      title: task.title,
+      notes: task.notes,
+      dueAt: task.dueAt,
+      block: task.block,
+      priority: task.priority,
+      repeatRule: task.repeatRule,
+      alarmOn: task.alarmOn,
+      notifId: task.notifId,
+      workspaceId: task.workspaceId,
+      categoryId: task.categoryId,
+      projectId: task.projectId,
+      tripId: task.tripId,
+      subjectId: task.subjectId,
+      module: task.module,
+      doneAt: task.doneAt,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+    })
+    .returning();
+
+  const row = inserted[0];
+  if (!row) {
+    throw new Error('Deleted task wapas nahi aa paya');
+  }
+  return mapRecordToTask(row);
+}

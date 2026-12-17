@@ -1,12 +1,28 @@
-import { CalendarDays } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { CalendarDays, Plus } from 'lucide-react-native';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
+import { triggerLightHaptic } from '@/core/utils/haptics';
+import { partitionTasks, useTasksStore } from '@/features/tasks';
 
 export default function PlanScreen() {
   const { colors } = useTheme();
+  const tasks = useTasksStore((s) => s.tasks);
+  const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
+  const deleteTask = useTasksStore((s) => s.deleteTask);
+  const openAddSheet = useTasksStore((s) => s.openAddSheet);
+
+  const { upcomingGroups } = useMemo(() => partitionTasks(tasks), [tasks]);
+
+  const totalUpcoming = useMemo(
+    () =>
+      upcomingGroups.reduce((acc, g) => acc + g.tasks.filter((t) => t.doneAt === null).length, 0),
+    [upcomingGroups]
+  );
 
   return (
     <ScreenContainer>
@@ -14,20 +30,54 @@ export default function PlanScreen() {
         <View style={styles.headerLeft}>
           <Text style={[styles.eyebrow, { color: colors.mute }]}>Aage ka plan</Text>
           <Text style={[styles.title, { color: colors.ink }]}>Plan</Text>
+          <Text style={[styles.subtitle, { color: colors.mute }]}>
+            {totalUpcoming} aane wale kaam
+          </Text>
         </View>
         <ThemeButton />
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-        <View style={[styles.iconBox, { backgroundColor: colors.accentTint }]}>
-          <CalendarDays size={24} color={colors.accent} />
+      {upcomingGroups.length === 0 ? (
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
+          <View style={[styles.iconBox, { backgroundColor: colors.accentTint }]}>
+            <CalendarDays size={24} color={colors.accent} />
+          </View>
+          <Text style={[styles.cardTitle, { color: colors.ink }]}>Aage kuch nahi</Text>
+          <Text style={[styles.cardBody, { color: colors.mute }]}>
+            Kal ya Parso ke liye koi task add karo. v0.8 me yahin full Month Grid aur Important Days
+            bhi judenge.
+          </Text>
+
+          <Pressable
+            onPress={() => {
+              void triggerLightHaptic();
+              openAddSheet('tomorrow');
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.ctaButton,
+              { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Plus size={18} color={colors.onAccent} strokeWidth={2.4} />
+            <Text style={[styles.ctaText, { color: colors.onAccent }]}>Kal ke liye add karo</Text>
+          </Pressable>
         </View>
-        <Text style={[styles.cardTitle, { color: colors.ink }]}>Upcoming & Calendar</Text>
-        <Text style={[styles.cardBody, { color: colors.mute }]}>
-          v0.2 me Kal / Parso grouped task list aayegi aur v0.8 me full Month Grid, Important Days
-          aur Monthly Goals add honge.
-        </Text>
-      </View>
+      ) : (
+        upcomingGroups.map((group) => (
+          <View key={group.dateKey} style={styles.group}>
+            <Text style={[styles.groupTitle, { color: colors.mute }]}>{group.title}</Text>
+            {group.tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onToggleDone={(id) => void toggleTaskDone(id)}
+                onDelete={(id) => void deleteTask(id)}
+              />
+            ))}
+          </View>
+        ))
+      )}
     </ScreenContainer>
   );
 }
@@ -49,6 +99,18 @@ const styles = StyleSheet.create({
     ...typography.largeTitle,
     marginTop: 2,
   },
+  subtitle: {
+    ...typography.caption,
+    marginTop: 2,
+  },
+  group: {
+    marginBottom: spacing.lg,
+  },
+  groupTitle: {
+    ...typography.section,
+    marginBottom: spacing.sm,
+    marginLeft: spacing.xs,
+  },
   card: {
     borderRadius: radius.card,
     borderWidth: 1,
@@ -67,5 +129,18 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     ...typography.body,
+  },
+  ctaButton: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.xs,
+    minHeight: spacing.minTouchTarget,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  ctaText: {
+    ...typography.bodyStrong,
   },
 });

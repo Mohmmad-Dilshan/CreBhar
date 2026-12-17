@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Check, ChevronLeft, Lock, ShieldCheck } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -29,7 +30,7 @@ export default function SettingsScreen() {
         <View style={styles.brandInfo}>
           <Text style={[styles.brandTitle, { color: colors.ink }]}>Crebhar Life OS</Text>
           <Text style={[styles.brandMeta, { color: colors.mute }]}>
-            Version 0.1.0 · Local-first Android build
+            Version {Constants.expoConfig?.version ?? '0.2.0'} · Local-first Android build
           </Text>
         </View>
       </View>

@@ -1,23 +1,38 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { CheckCircle2, Plus, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { AlertCircle, CheckCircle2, Plus } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressRing } from '@/components/ProgressRing';
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
-import { radius, spacing, THEME_LABELS, typography, useTheme } from '@/core/theme';
-import { formatHeaderDate, getCurrentRoutineBlock, getGreeting } from '@/core/utils/date';
+import { radius, spacing, typography, useTheme } from '@/core/theme';
+import { formatHeaderDate, getGreeting } from '@/core/utils/date';
 import { triggerLightHaptic } from '@/core/utils/haptics';
-
-const ROUTINE_BLOCKS = ['Subah', 'Dopahar', 'Shaam', 'Raat'] as const;
+import { partitionTasks, useTasksStore } from '@/features/tasks';
 
 export default function TodayScreen() {
-  const { mode, colors } = useTheme();
-  const router = useRouter();
-  const activeBlock = getCurrentRoutineBlock();
+  const { colors } = useTheme();
+  const tasks = useTasksStore((s) => s.tasks);
+  const hydrated = useTasksStore((s) => s.hydrated);
+  const error = useTasksStore((s) => s.error);
+  const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
+  const deleteTask = useTasksStore((s) => s.deleteTask);
+  const openAddSheet = useTasksStore((s) => s.openAddSheet);
+  const clearError = useTasksStore((s) => s.clearError);
+
   const dateLabel = formatHeaderDate();
   const greeting = getGreeting();
+
+  const { overdueTasks, todayTasks, todayPendingCount, todayDoneCount, todayProgress } = useMemo(
+    () => partitionTasks(tasks),
+    [tasks]
+  );
+
+  const pendingToday = useMemo(() => todayTasks.filter((t) => t.doneAt === null), [todayTasks]);
+  const doneToday = useMemo(() => todayTasks.filter((t) => t.doneAt !== null), [todayTasks]);
+
+  const hasAnyTodayOrOverdue = overdueTasks.length > 0 || todayTasks.length > 0;
 
   return (
     <ScreenContainer>
@@ -28,93 +43,112 @@ export default function TodayScreen() {
           </Text>
           <Text style={[styles.title, { color: colors.ink }]}>Aaj</Text>
           <Text style={[styles.subtitle, { color: colors.mute }]}>
-            0 baaki · Theme: {THEME_LABELS[mode].title}
+            {todayPendingCount} baaki, {todayDoneCount} ho gaye
           </Text>
         </View>
 
         <View style={styles.headerActions}>
           <ThemeButton />
-          <ProgressRing progress={0} />
+          <ProgressRing progress={todayProgress} />
         </View>
       </View>
 
-      <LinearGradient
-        colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.heroCard}
-      >
-        <View style={styles.heroRow}>
-          <Sparkles size={18} color={colors.onAccent} />
-          <Text style={[styles.heroBadge, { color: colors.onAccent }]}>v0.1 Foundation Ready</Text>
-        </View>
-        <Text style={[styles.heroTitle, { color: colors.onAccent }]}>
-          Crebhar Life OS taiyaar hai
-        </Text>
-        <Text style={[styles.heroBody, { color: colors.onAccent }]}>
-          Light, Dark, Auto aur Cream themes live hain. Agle version (v0.2) me SQLite tasks aur
-          swipe actions judenge.
-        </Text>
-      </LinearGradient>
-
-      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Din ke blocks</Text>
-      <View style={styles.blockRow}>
-        {ROUTINE_BLOCKS.map((block) => {
-          const isCurrent = block === activeBlock;
-          return (
-            <View
-              key={block}
-              style={[
-                styles.blockChip,
-                {
-                  backgroundColor: isCurrent ? colors.accentTint : colors.card,
-                  borderColor: isCurrent ? colors.accent : colors.line,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.blockText, { color: isCurrent ? colors.accent : colors.ink }]}
-                numberOfLines={1}
-              >
-                {block}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-
-      <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.line }]}>
-        <CheckCircle2 size={28} color={colors.ok} />
-        <Text style={[styles.emptyTitle, { color: colors.ink }]}>Sab saaf hai</Text>
-        <Text style={[styles.emptySub, { color: colors.mute }]}>
-          Neeche + dabake Quick Add placeholder sheet kholo ya upar se theme switch test karo.
-        </Text>
-
+      {error ? (
         <Pressable
-          onPress={() => {
-            void triggerLightHaptic();
-            router.push('/add');
-          }}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.ctaButton,
-            { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
-          ]}
+          onPress={clearError}
+          style={[styles.errorBanner, { backgroundColor: colors.card, borderColor: colors.bad }]}
         >
-          <Plus size={18} color={colors.onAccent} strokeWidth={2.4} />
-          <Text style={[styles.ctaText, { color: colors.onAccent }]}>Quick Add kholo</Text>
+          <AlertCircle size={18} color={colors.bad} />
+          <Text style={[styles.errorText, { color: colors.bad }]}>{error}</Text>
         </Pressable>
-      </View>
+      ) : null}
 
-      <View style={[styles.statusCard, { backgroundColor: colors.card, borderColor: colors.line }]}>
-        <ShieldCheck size={20} color={colors.ok} />
-        <View style={styles.statusTextWrap}>
-          <Text style={[styles.statusTitle, { color: colors.ink }]}>Local-first & Offline</Text>
-          <Text style={[styles.statusSub, { color: colors.mute }]}>
-            Koi cloud account nahi, koi hardcoded color nahi — sirf clean foundation.
-          </Text>
+      {!hydrated ? (
+        <View
+          style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+        >
+          <Text style={[styles.emptySub, { color: colors.mute }]}>Tasks load ho rahe hain...</Text>
         </View>
-      </View>
+      ) : !hasAnyTodayOrOverdue ? (
+        <View
+          style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+        >
+          <CheckCircle2 size={30} color={colors.ok} />
+          <Text style={[styles.emptyTitle, { color: colors.ink }]}>Sab saaf</Text>
+          <Text style={[styles.emptySub, { color: colors.mute }]}>
+            Plus dabake naya kaam jodo. Har task local SQLite me turant save hoga.
+          </Text>
+
+          <Pressable
+            onPress={() => {
+              void triggerLightHaptic();
+              openAddSheet('today');
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.ctaButton,
+              { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Plus size={18} color={colors.onAccent} strokeWidth={2.4} />
+            <Text style={[styles.ctaText, { color: colors.onAccent }]}>Pehla task jodo</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          {overdueTasks.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.bad }]}>
+                Pichhla baaki ({overdueTasks.length})
+              </Text>
+              {overdueTasks.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggleDone={(id) => void toggleTaskDone(id)}
+                  onDelete={(id) => void deleteTask(id)}
+                />
+              ))}
+            </View>
+          ) : null}
+
+          {pendingToday.length > 0 ? (
+            <View style={styles.section}>
+              {overdueTasks.length > 0 ? (
+                <Text style={[styles.sectionTitle, { color: colors.mute }]}>Aaj ke kaam</Text>
+              ) : null}
+              {pendingToday.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggleDone={(id) => void toggleTaskDone(id)}
+                  onDelete={(id) => void deleteTask(id)}
+                />
+              ))}
+            </View>
+          ) : null}
+
+          {doneToday.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.mute }]}>
+                Ho gaye ({doneToday.length})
+              </Text>
+              {doneToday.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggleDone={(id) => void toggleTaskDone(id)}
+                  onDelete={(id) => void deleteTask(id)}
+                />
+              ))}
+            </View>
+          ) : null}
+
+          <Text style={[styles.swipeHint, { color: colors.mute }]}>
+            Right swipe se done, left swipe se delete
+          </Text>
+        </>
+      )}
     </ScreenContainer>
   );
 }
@@ -125,7 +159,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     gap: spacing.md,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
   headerTextWrap: {
     flex: 1,
@@ -147,55 +181,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  heroCard: {
-    borderRadius: radius.card,
-    padding: spacing.xl,
-    gap: spacing.sm,
-  },
-  heroRow: {
+  errorBanner: {
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    padding: spacing.md,
+    marginBottom: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
-  heroBadge: {
+  errorText: {
     ...typography.caption,
-    fontWeight: '700',
+    fontWeight: '600',
+    flex: 1,
   },
-  heroTitle: {
-    ...typography.title2,
-  },
-  heroBody: {
-    ...typography.body,
-    opacity: 0.92,
+  section: {
+    marginBottom: spacing.md,
   },
   sectionTitle: {
     ...typography.section,
-    marginTop: spacing.xl,
     marginBottom: spacing.sm,
     marginLeft: spacing.xs,
   },
-  blockRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  blockChip: {
-    minHeight: spacing.minTouchTarget,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  blockText: {
-    ...typography.caption,
-    fontWeight: '600',
-  },
   emptyCard: {
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     borderRadius: radius.card,
     borderWidth: 1,
-    padding: spacing.xl,
+    padding: spacing.xxl,
     alignItems: 'center',
     gap: spacing.sm,
   },
@@ -219,23 +231,9 @@ const styles = StyleSheet.create({
   ctaText: {
     ...typography.bodyStrong,
   },
-  statusCard: {
-    marginTop: spacing.md,
-    borderRadius: radius.row,
-    borderWidth: 1,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  statusTextWrap: {
-    flex: 1,
-  },
-  statusTitle: {
-    ...typography.bodyStrong,
-  },
-  statusSub: {
+  swipeHint: {
     ...typography.caption,
-    marginTop: 2,
+    textAlign: 'center',
+    marginTop: spacing.sm,
   },
 });
