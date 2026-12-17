@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.5 — Profile & Document Vault (code & checks ready; moving to v0.6 Print + Backup)
+**Current version:** v0.6 — Print, PDF & Encrypted Backup (code & checks ready; moving to Part C v0.7 Workspaces + Money)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -54,11 +54,11 @@ Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on fi
 Test: App kill/restart ke baad docs surakshit; lock bina unlock ke na khule; screenshot blocked ho (verify on final phone build).
 
 ### v0.6 — Print, PDF & Encrypted Backup
-- [ ] Single/bundle doc -> PDF + direct print (`expo-print`)
-- [ ] India-ready A4 layouts: Aadhaar/PAN front+back on one A4, passport photo sheet (`4/6/8`), education bundle, profile card
-- [ ] Share via `expo-sharing` with confirm dialog + optional purpose/date watermark
-- [ ] Password-encrypted ZIP export + restore + CSV/JSON base + 30-day backup reminder
-Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par restore ho.
+- [x] Single/bundle doc -> PDF + direct print (`expo-print`)
+- [x] India-ready A4 layouts: Aadhaar/PAN front+back on one A4, passport photo sheet (`4/6/8`), education bundle, profile card
+- [x] Share via `expo-sharing` with confirm dialog + optional purpose/date watermark (`For <purpose> only · <date>`)
+- [x] Password-encrypted ZIP export (AES-256-GCM) + restore + CSV/JSON base + 30-day backup reminder
+Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par restore ho (verify on final phone build).
 
 ---
 
