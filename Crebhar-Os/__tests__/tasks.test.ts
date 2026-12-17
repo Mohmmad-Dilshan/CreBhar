@@ -2,6 +2,21 @@ import { partitionTasks, useTasksStore } from '../src/features/tasks';
 import * as repo from '../src/features/tasks/repository';
 import type { Task } from '../src/features/tasks';
 
+jest.mock('expo-notifications', () => ({
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+  AndroidImportance: { HIGH: 6, MAX: 7 },
+  AndroidNotificationPriority: { MAX: 'max' },
+  AndroidNotificationVisibility: { PUBLIC: 1 },
+  AndroidAudioUsage: { ALARM: 4 },
+  AndroidAudioContentType: { SONIFICATION: 4 },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  setNotificationCategoryAsync: jest.fn(async () => ({ identifier: 'cat', actions: [] })),
+  scheduleNotificationAsync: jest.fn(async () => 'notif-mock'),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+}));
+
 function makeTask(overrides: Partial<Task> & { id: number; title: string }): Task {
   return {
     notes: null,
@@ -95,13 +110,12 @@ describe('useTasksStore persistence and rollback', () => {
 
   it('hydrates, adds, toggles done, deletes, and undoes delete cleanly', async () => {
     const initialTask = makeTask({ id: 10, title: 'Existing SQLite task' });
-    const addedTask = makeTask({ id: 11, title: 'Call client', alarmOn: true });
+    const addedTask = makeTask({ id: 11, title: 'Call client', alarmOn: false });
+    const doneTask = { ...addedTask, doneAt: '2026-12-17T10:05:00.000Z' };
 
     jest.spyOn(repo, 'listAllTasks').mockResolvedValueOnce([initialTask]);
     jest.spyOn(repo, 'createTaskRecord').mockResolvedValueOnce(addedTask);
-    jest
-      .spyOn(repo, 'setTaskDoneState')
-      .mockResolvedValueOnce({ ...addedTask, doneAt: '2026-12-17T10:05:00.000Z' });
+    jest.spyOn(repo, 'setTaskDoneState').mockResolvedValueOnce(doneTask);
     jest.spyOn(repo, 'deleteTaskRecord').mockResolvedValueOnce(true);
     jest.spyOn(repo, 'restoreTaskRecord').mockResolvedValueOnce(addedTask);
 
@@ -114,7 +128,7 @@ describe('useTasksStore persistence and rollback', () => {
       dayChoice: 'today',
       timeHHMM: '18:00',
       priority: 1,
-      alarmOn: true,
+      alarmOn: false,
     });
     expect(created?.id).toBe(11);
     expect(useTasksStore.getState().tasks).toHaveLength(2);

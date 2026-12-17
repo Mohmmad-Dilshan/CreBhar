@@ -13,6 +13,8 @@ export default function PlanScreen() {
   const { colors } = useTheme();
   const tasks = useTasksStore((s) => s.tasks);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
+  const toggleTaskAlarm = useTasksStore((s) => s.toggleTaskAlarm);
+  const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
 
@@ -73,6 +75,8 @@ export default function PlanScreen() {
                 task={task}
                 onToggleDone={(id) => void toggleTaskDone(id)}
                 onDelete={(id) => void deleteTask(id)}
+                onToggleAlarm={(id) => void toggleTaskAlarm(id)}
+                onSnooze={(id) => void snoozeTask(id)}
               />
             ))}
           </View>

@@ -1,4 +1,4 @@
-import { Bell, Check, Trash2 } from 'lucide-react-native';
+import { Bell, BellOff, Check, Clock, Trash2 } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -14,7 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { extractTimeFromIso, formatTime12h } from '@/core/utils/date';
-import { triggerLightHaptic } from '@/core/utils/haptics';
+import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
 import type { Task } from '@/features/tasks';
 
 const SWIPE_THRESHOLD = 88;
@@ -24,9 +24,11 @@ interface TaskRowProps {
   task: Task;
   onToggleDone: (taskId: number) => void;
   onDelete: (taskId: number) => void;
+  onToggleAlarm?: (taskId: number) => void;
+  onSnooze?: (taskId: number) => void;
 }
 
-export function TaskRow({ task, onToggleDone, onDelete }: TaskRowProps) {
+export function TaskRow({ task, onToggleDone, onDelete, onToggleAlarm, onSnooze }: TaskRowProps) {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const isDone = task.doneAt !== null;
@@ -196,11 +198,6 @@ export function TaskRow({ task, onToggleDone, onDelete }: TaskRowProps) {
 
             <View style={styles.metaRow}>
               <Text style={[styles.metaText, { color: colors.mute }]}>{timeLabel}</Text>
-              {task.alarmOn ? (
-                <View style={styles.alarmTag}>
-                  <Bell size={12} color={colors.accent} strokeWidth={2.3} />
-                </View>
-              ) : null}
               {task.notes ? (
                 <Text numberOfLines={1} style={[styles.notePreview, { color: colors.mute }]}>
                   · {task.notes}
@@ -208,6 +205,49 @@ export function TaskRow({ task, onToggleDone, onDelete }: TaskRowProps) {
               ) : null}
             </View>
           </View>
+
+          {!isDone && task.dueAt && onSnooze ? (
+            <Pressable
+              onPress={() => {
+                void triggerSelectionHaptic();
+                onSnooze(task.id);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="10 minute snooze karo"
+              style={({ pressed }) => [
+                styles.snoozePill,
+                { backgroundColor: colors.bg, opacity: pressed ? 0.72 : 1 },
+              ]}
+            >
+              <Clock size={12} color={colors.mute} />
+              <Text style={[styles.snoozeText, { color: colors.mute }]}>+10m</Text>
+            </Pressable>
+          ) : null}
+
+          {!isDone && task.dueAt && onToggleAlarm ? (
+            <Pressable
+              onPress={() => {
+                void triggerSelectionHaptic();
+                onToggleAlarm(task.id);
+              }}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: task.alarmOn }}
+              accessibilityLabel={task.alarmOn ? 'Alarm band karo' : 'Alarm chalu karo'}
+              style={({ pressed }) => [
+                styles.alarmBtn,
+                {
+                  backgroundColor: task.alarmOn ? colors.accentTint : 'transparent',
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              {task.alarmOn ? (
+                <Bell size={16} color={colors.accent} strokeWidth={2.3} />
+              ) : (
+                <BellOff size={16} color={colors.mute} strokeWidth={2} />
+              )}
+            </Pressable>
+          ) : null}
 
           <View style={[styles.priorityDot, { backgroundColor: priorityColor }]} />
         </Animated.View>
@@ -281,7 +321,23 @@ const styles = StyleSheet.create({
   metaText: {
     ...typography.caption,
   },
-  alarmTag: {
+  snoozePill: {
+    minHeight: 32,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  snoozeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  alarmBtn: {
+    width: spacing.minTouchTarget - 6,
+    height: spacing.minTouchTarget - 6,
+    borderRadius: radius.pill,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   notePreview: {

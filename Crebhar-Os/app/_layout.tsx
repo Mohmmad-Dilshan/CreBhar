@@ -1,17 +1,20 @@
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useEffect } from 'react';
+import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AddTaskSheet } from '@/components/AddTaskSheet';
+import { AlarmGuideModal } from '@/components/AlarmGuideModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
 import { ThemeProvider, useTheme } from '@/core/theme';
+import { parseNotificationAction, useRemindersStore } from '@/features/reminders';
 import { useTasksStore } from '@/features/tasks';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -19,10 +22,43 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function RootNavigator() {
   const { colors } = useTheme();
   const hydrateTasks = useTasksStore((s) => s.hydrate);
+  const snoozeTask = useTasksStore((s) => s.snoozeTask);
+  const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
+  const initReminders = useRemindersStore((s) => s.initialize);
+
+  const handleResponse = useCallback(
+    (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const action = parseNotificationAction(
+        response.actionIdentifier,
+        response.notification.request.content.data as Record<string, unknown> | undefined
+      );
+      if (action.kind === 'snooze') {
+        void snoozeTask(action.taskId, action.minutes);
+      } else if (action.kind === 'done') {
+        const existing = useTasksStore.getState().tasks.find((t) => t.id === action.taskId);
+        if (existing && existing.doneAt === null) {
+          void toggleTaskDone(action.taskId);
+        }
+      }
+    },
+    [snoozeTask, toggleTaskDone]
+  );
 
   useEffect(() => {
+    void initReminders();
     void hydrateTasks();
-  }, [hydrateTasks]);
+  }, [hydrateTasks, initReminders]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    void Notifications.getLastNotificationResponseAsync().then(handleResponse);
+    const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    return () => {
+      subscription.remove();
+    };
+  }, [handleResponse]);
 
   return (
     <BottomSheetModalProvider>
@@ -49,6 +85,7 @@ function RootNavigator() {
         />
       </Stack>
       <AddTaskSheet />
+      <AlarmGuideModal />
       <ToastBanner />
       <SplashOverlay />
     </BottomSheetModalProvider>

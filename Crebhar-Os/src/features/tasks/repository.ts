@@ -108,6 +108,58 @@ export async function setTaskDoneState(
   return row ? mapRecordToTask(row) : null;
 }
 
+export async function updateTaskNotifId(
+  taskId: number,
+  notifId: string | null,
+  database?: CrebharDatabase
+): Promise<Task | null> {
+  const db = database ?? (await getDb());
+  const nowIso = new Date().toISOString();
+  const updated = await db
+    .update(tasks)
+    .set({ notifId, updatedAt: nowIso })
+    .where(eq(tasks.id, taskId))
+    .returning();
+
+  const row = updated[0];
+  return row ? mapRecordToTask(row) : null;
+}
+
+export async function updateTaskAlarmFields(
+  taskId: number,
+  fields: {
+    alarmOn: boolean;
+    notifId: string | null;
+    dueAt?: string | null;
+    block?: string | null;
+  },
+  database?: CrebharDatabase
+): Promise<Task | null> {
+  const db = database ?? (await getDb());
+  const nowIso = new Date().toISOString();
+  const patch: {
+    alarmOn: boolean;
+    notifId: string | null;
+    updatedAt: string;
+    dueAt?: string | null;
+    block?: string | null;
+  } = {
+    alarmOn: fields.alarmOn,
+    notifId: fields.notifId,
+    updatedAt: nowIso,
+  };
+  if (fields.dueAt !== undefined) {
+    patch.dueAt = fields.dueAt;
+  }
+  if (fields.block !== undefined) {
+    patch.block = fields.block;
+  }
+
+  const updated = await db.update(tasks).set(patch).where(eq(tasks.id, taskId)).returning();
+  const row = updated[0];
+  return row ? mapRecordToTask(row) : null;
+}
+
 export async function deleteTaskRecord(
   taskId: number,
   database?: CrebharDatabase

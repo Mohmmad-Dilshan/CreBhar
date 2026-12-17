@@ -1,19 +1,44 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Check, ChevronLeft, Lock, ShieldCheck } from 'lucide-react-native';
+import {
+  AlarmClock,
+  BatteryCharging,
+  BellRing,
+  Check,
+  ChevronLeft,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BrandLogo } from '@/components/BrandLogo';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { radius, spacing, THEME_LABELS, THEME_MODES, typography, useTheme } from '@/core/theme';
-import { triggerSelectionHaptic } from '@/core/utils/haptics';
+import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { useRemindersStore } from '@/features/reminders';
+import { useTasksStore } from '@/features/tasks';
 
 export default function SettingsScreen() {
   const { mode, colors, setMode } = useTheme();
   const router = useRouter();
 
+  const permissionStatus = useRemindersStore((s) => s.permissionStatus);
+  const openPermissionModal = useRemindersStore((s) => s.openPermissionModal);
+  const openBatteryGuide = useRemindersStore((s) => s.openBatteryGuide);
+  const triggerTestNotification = useRemindersStore((s) => s.triggerTestNotification);
+  const rescheduleAlarms = useTasksStore((s) => s.rescheduleAlarms);
+  const showToast = useTasksStore((s) => s.showToast);
+
+  const permLabel =
+    permissionStatus === 'granted'
+      ? 'Allowed'
+      : permissionStatus === 'denied'
+        ? 'Blocked — Settings me ON karo'
+        : 'Allow nahi hui';
+
   return (
-    <ScreenContainer bottomInsetSpace={40}>
+    <ScreenContainer bottomInsetSpace={48}>
       <Pressable
         onPress={() => router.back()}
         accessibilityRole="button"
@@ -30,9 +55,89 @@ export default function SettingsScreen() {
         <View style={styles.brandInfo}>
           <Text style={[styles.brandTitle, { color: colors.ink }]}>Crebhar Life OS</Text>
           <Text style={[styles.brandMeta, { color: colors.mute }]}>
-            Version {Constants.expoConfig?.version ?? '0.2.0'} · Local-first Android build
+            Version {Constants.expoConfig?.version ?? '0.3.0'} · Local-first Android build
           </Text>
         </View>
+      </View>
+
+      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Reminders & Alarm</Text>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
+        <Pressable
+          onPress={() => {
+            void triggerSelectionHaptic();
+            openPermissionModal();
+          }}
+          style={styles.actionRow}
+        >
+          <BellRing size={18} color={permissionStatus === 'granted' ? colors.ok : colors.sun} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Notification Permission</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>{permLabel}</Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            void triggerSelectionHaptic();
+            openBatteryGuide();
+          }}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <BatteryCharging size={18} color={colors.accent} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>
+              Exact Alarm &amp; Battery Guide
+            </Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Lock screen aur silent mode par alarm reliable rakhne ke tips
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            void triggerLightHaptic();
+            void triggerTestNotification().then((ok) => {
+              showToast(
+                ok ? '5 sec me test alarm aayega' : 'Pehle notification permission allow karo'
+              );
+            });
+          }}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <AlarmClock size={18} color={colors.sun} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Test Alarm (5 sec)</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Phone lock karke check karo ki alarm bajta hai
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            void triggerLightHaptic();
+            void rescheduleAlarms();
+          }}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <RefreshCw size={18} color={colors.accent} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Sab Alarms Reschedule Karo</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              SQLite tasks ke saath system alarms sync karo
+            </Text>
+          </View>
+        </Pressable>
       </View>
 
       <Text style={[styles.sectionTitle, { color: colors.mute }]}>Theme (4 choices)</Text>
@@ -69,7 +174,7 @@ export default function SettingsScreen() {
         <View style={styles.infoRow}>
           <ShieldCheck size={18} color={colors.ok} />
           <Text style={[styles.rowTitle, { color: colors.ink }]}>
-            Offline SQLite storage (v0.2)
+            Offline SQLite storage (Live)
           </Text>
         </View>
         <View
@@ -132,6 +237,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     paddingHorizontal: spacing.lg,
+  },
+  actionRow: {
+    minHeight: 58,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   themeRow: {
     minHeight: 58,

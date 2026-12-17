@@ -1,11 +1,25 @@
 import { create } from 'zustand';
 
 import {
+  cancelTaskAlarm,
+  rescheduleAllTaskAlarms,
+  scheduleTaskAlarm,
+  SNOOZE_MINUTES_DEFAULT,
+} from '@/core/notifications';
+import {
+  deriveRoutineBlockKey,
+  extractTimeFromIso,
+  formatLocalIsoFromDate,
+} from '@/core/utils/date';
+
+import {
   createTaskRecord,
   deleteTaskRecord,
   listAllTasks,
   restoreTaskRecord,
   setTaskDoneState,
+  updateTaskAlarmFields,
+  updateTaskNotifId,
 } from './repository';
 import type { CreateTaskInput, DayChipChoice, Task } from './types';
 
@@ -27,10 +41,14 @@ interface TasksState {
   hydrate: () => Promise<void>;
   addTask: (input: CreateTaskInput) => Promise<Task | null>;
   toggleTaskDone: (taskId: number) => Promise<boolean>;
+  toggleTaskAlarm: (taskId: number) => Promise<boolean>;
+  snoozeTask: (taskId: number, minutes?: number) => Promise<Task | null>;
+  rescheduleAlarms: () => Promise<number>;
   deleteTask: (taskId: number) => Promise<void>;
   undoDelete: () => Promise<void>;
   openAddSheet: (defaultDay?: DayChipChoice) => void;
   closeAddSheet: () => void;
+  showToast: (message: string) => void;
   clearToast: () => void;
   clearError: () => void;
 }
@@ -51,6 +69,16 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     try {
       const items = await listAllTasks();
       set({ tasks: items, hydrated: true, loading: false });
+
+      // Sync alarms with SQLite on every startup / after device reboot
+      await rescheduleAllTaskAlarms(items, async (id, nextNotifId) => {
+        const updated = await updateTaskNotifId(id, nextNotifId);
+        if (updated) {
+          set((state) => ({
+            tasks: state.tasks.map((t) => (t.id === id ? updated : t)),
+          }));
+        }
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Tasks load nahi ho paye';
       set({ loading: false, hydrated: true, error: message });
@@ -60,10 +88,21 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   addTask: async (input) => {
     set({ error: null });
     try {
-      const created = await createTaskRecord(input);
+      let created = await createTaskRecord(input);
+      if (created.alarmOn && created.dueAt) {
+        const notifId = await scheduleTaskAlarm(created);
+        if (notifId) {
+          const synced = await updateTaskNotifId(created.id, notifId);
+          if (synced) created = synced;
+        }
+      }
+
       set((state) => ({
         tasks: [...state.tasks, created],
-        toast: { message: 'Task add ho gaya', undoAvailable: false },
+        toast: {
+          message: created.alarmOn && created.notifId ? 'Task + Alarm set' : 'Task add ho gaya',
+          undoAvailable: false,
+        },
       }));
       return created;
     } catch (err) {
@@ -81,7 +120,11 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     const optimisticDoneAt = nextDone ? new Date().toISOString() : null;
 
     set((state) => ({
-      tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, doneAt: optimisticDoneAt } : t)),
+      tasks: state.tasks.map((t) =>
+        t.id === taskId
+          ? { ...t, doneAt: optimisticDoneAt, notifId: nextDone ? null : t.notifId }
+          : t
+      ),
       toast: {
         message: nextDone ? 'Done. Badhiya!' : 'Wapas pending kar diya',
         undoAvailable: false,
@@ -89,7 +132,19 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     }));
 
     try {
-      const updated = await setTaskDoneState(taskId, nextDone);
+      let updated = await setTaskDoneState(taskId, nextDone);
+      if (nextDone) {
+        await cancelTaskAlarm(existing.notifId);
+        if (existing.notifId) {
+          updated = (await updateTaskNotifId(taskId, null)) ?? updated;
+        }
+      } else if (updated && updated.alarmOn && updated.dueAt) {
+        const notifId = await scheduleTaskAlarm(updated);
+        if (notifId) {
+          updated = (await updateTaskNotifId(taskId, notifId)) ?? updated;
+        }
+      }
+
       if (updated) {
         set((state) => ({
           tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
@@ -97,7 +152,6 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       }
       return nextDone;
     } catch (err) {
-      // Revert optimistic update on SQLite write error
       const message = err instanceof Error ? err.message : 'Update save nahi hua';
       set((state) => ({
         tasks: state.tasks.map((t) => (t.id === taskId ? existing : t)),
@@ -105,6 +159,105 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       }));
       return !nextDone;
     }
+  },
+
+  toggleTaskAlarm: async (taskId) => {
+    const existing = get().tasks.find((t) => t.id === taskId);
+    if (!existing) return false;
+    if (!existing.dueAt) {
+      set({
+        toast: { message: 'Alarm ke liye task me date/time zaroori hai', undoAvailable: false },
+      });
+      return false;
+    }
+
+    const nextAlarmOn = !existing.alarmOn;
+    let nextNotifId: string | null = null;
+
+    try {
+      if (nextAlarmOn && existing.doneAt === null) {
+        nextNotifId = await scheduleTaskAlarm({ ...existing, alarmOn: true });
+      } else {
+        await cancelTaskAlarm(existing.notifId);
+      }
+
+      const updated = await updateTaskAlarmFields(taskId, {
+        alarmOn: nextAlarmOn,
+        notifId: nextNotifId,
+      });
+
+      if (updated) {
+        set((state) => ({
+          tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
+          toast: {
+            message: nextAlarmOn ? 'Alarm ON ho gaya' : 'Alarm band kar diya',
+            undoAvailable: false,
+          },
+        }));
+      }
+      return nextAlarmOn;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Alarm toggle fail ho gaya';
+      set({ error: message });
+      return existing.alarmOn;
+    }
+  },
+
+  snoozeTask: async (taskId, minutes = SNOOZE_MINUTES_DEFAULT) => {
+    const existing = get().tasks.find((t) => t.id === taskId);
+    if (!existing) return null;
+
+    const snoozeDate = new Date(Date.now() + minutes * 60 * 1000);
+    const nextDueAt = formatLocalIsoFromDate(snoozeDate);
+    const nextBlock = deriveRoutineBlockKey(extractTimeFromIso(nextDueAt));
+
+    try {
+      await cancelTaskAlarm(existing.notifId);
+      const nextNotifId = await scheduleTaskAlarm({
+        ...existing,
+        dueAt: nextDueAt,
+        alarmOn: true,
+        doneAt: null,
+      });
+
+      const updated = await updateTaskAlarmFields(taskId, {
+        alarmOn: true,
+        notifId: nextNotifId,
+        dueAt: nextDueAt,
+        block: nextBlock,
+      });
+
+      if (updated) {
+        set((state) => ({
+          tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
+          toast: {
+            message: `${minutes} min baad dobara yaad dilayenge`,
+            undoAvailable: false,
+          },
+        }));
+      }
+      return updated;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Snooze set nahi ho paya';
+      set({ error: message });
+      return null;
+    }
+  },
+
+  rescheduleAlarms: async () => {
+    const current = get().tasks;
+    const count = await rescheduleAllTaskAlarms(current, async (id, nextNotifId) => {
+      const updated = await updateTaskNotifId(id, nextNotifId);
+      if (updated) {
+        set((state) => ({
+          tasks: state.tasks.map((t) => (t.id === id ? updated : t)),
+        }));
+      }
+    });
+    set({
+      toast: { message: `${count} alarms reschedule ho gaye`, undoAvailable: false },
+    });
+    return count;
   },
 
   deleteTask: async (taskId) => {
@@ -118,6 +271,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     }));
 
     try {
+      await cancelTaskAlarm(existing.notifId);
       await deleteTaskRecord(taskId);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Delete fail ho gaya';
@@ -135,7 +289,13 @@ export const useTasksStore = create<TasksState>((set, get) => ({
 
     set({ lastDeleted: null, toast: null });
     try {
-      const restored = await restoreTaskRecord(deleted);
+      let restored = await restoreTaskRecord({ ...deleted, notifId: null });
+      if (restored.alarmOn && restored.doneAt === null && restored.dueAt) {
+        const nextId = await scheduleTaskAlarm(restored);
+        if (nextId) {
+          restored = (await updateTaskNotifId(restored.id, nextId)) ?? restored;
+        }
+      }
       set((state) => ({
         tasks: [...state.tasks, restored],
         toast: { message: 'Wapas aa gaya', undoAvailable: false },
@@ -152,6 +312,10 @@ export const useTasksStore = create<TasksState>((set, get) => ({
 
   closeAddSheet: () => {
     set({ addSheetOpen: false });
+  },
+
+  showToast: (message) => {
+    set({ toast: { message, undoAvailable: false } });
   },
 
   clearToast: () => {

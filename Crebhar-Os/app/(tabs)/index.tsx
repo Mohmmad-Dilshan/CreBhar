@@ -17,6 +17,8 @@ export default function TodayScreen() {
   const hydrated = useTasksStore((s) => s.hydrated);
   const error = useTasksStore((s) => s.error);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
+  const toggleTaskAlarm = useTasksStore((s) => s.toggleTaskAlarm);
+  const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
   const clearError = useTasksStore((s) => s.clearError);
@@ -107,6 +109,8 @@ export default function TodayScreen() {
                   task={task}
                   onToggleDone={(id) => void toggleTaskDone(id)}
                   onDelete={(id) => void deleteTask(id)}
+                  onToggleAlarm={(id) => void toggleTaskAlarm(id)}
+                  onSnooze={(id) => void snoozeTask(id)}
                 />
               ))}
             </View>
@@ -123,6 +127,8 @@ export default function TodayScreen() {
                   task={task}
                   onToggleDone={(id) => void toggleTaskDone(id)}
                   onDelete={(id) => void deleteTask(id)}
+                  onToggleAlarm={(id) => void toggleTaskAlarm(id)}
+                  onSnooze={(id) => void snoozeTask(id)}
                 />
               ))}
             </View>

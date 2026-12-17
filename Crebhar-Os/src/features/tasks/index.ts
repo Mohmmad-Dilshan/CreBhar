@@ -5,6 +5,8 @@ export {
   mapRecordToTask,
   restoreTaskRecord,
   setTaskDoneState,
+  updateTaskAlarmFields,
+  updateTaskNotifId,
 } from './repository';
 export { partitionTasks } from './selectors';
 export { useTasksStore } from './store';

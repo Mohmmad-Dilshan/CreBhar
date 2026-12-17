@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { adjustTimeHHMM, formatTime12h } from '@/core/utils/date';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { useRemindersStore } from '@/features/reminders';
 import { useTasksStore, type DayChipChoice, type TaskPriority } from '@/features/tasks';
 
 const DAY_OPTIONS: { id: DayChipChoice; label: string }[] = [
@@ -113,8 +114,12 @@ export function AddTaskSheet() {
 
     if (created) {
       void triggerLightHaptic();
+      const hadAlarm = created.alarmOn;
       resetForm();
       closeAddSheet();
+      if (hadAlarm) {
+        void useRemindersStore.getState().promptIfNeeded();
+      }
     } else {
       setValidationMsg('Task save nahi ho paya, dobara try karo');
     }
@@ -334,7 +339,7 @@ export function AddTaskSheet() {
               <View>
                 <Text style={[styles.switchTitle, { color: colors.ink }]}>Alarm / Reminder</Text>
                 <Text style={[styles.switchSub, { color: colors.mute }]}>
-                  Preference save hogi (v0.3 me exact alarm)
+                  Exact alarm bajega + 10 min snooze
                 </Text>
               </View>
             </View>

@@ -125,3 +125,21 @@ export function deriveRoutineBlockKey(timeHHMM: string | null): DbRoutineBlock |
   if (hh < 20) return 'evening';
   return 'night';
 }
+
+export function formatLocalIsoFromDate(date: Date): string {
+  return `${formatLocalDateKey(date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}:00`;
+}
+
+export function parseLocalIsoDateTime(iso: string | null): Date | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(iso.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? '0');
+  const parsed = new Date(year, month, day, hour, minute, second, 0);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
