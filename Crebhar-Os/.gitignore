@@ -1,0 +1,64 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+credentials.json
+keystore.properties
+secrets.properties
+local.properties
+google-services.json
+GoogleService-Info.plist
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# local env files
+.env
+.env.*
+!.env.example
+
+# typescript & coverage
+*.tsbuildinfo
+coverage/
+
+# Local SQLite / backups / sensitive exports
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.enc
+*backup*.zip
+
+# generated native folders
+/ios
+/android
+*.apk
+*.aab
+*.ipa

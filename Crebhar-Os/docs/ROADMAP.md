@@ -1,0 +1,115 @@
+# ROADMAP — Crebhar (Unified Life OS)
+
+**Current version:** v0.1 — Foundation (code & checks ready; Android APK run pending JDK/SDK or EAS build)
+
+Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
+
+---
+
+## Part A — Core Foundation & Tasks
+
+### v0.1 — Foundation
+- [x] Expo + TypeScript strict project setup inside `Crebhar-Os/`, `src/core/` + `src/features/` + `src/components/` structure (`docs/ARCHITECTURE.md`)
+- [x] `src/core/theme/tokens.ts` + `ThemeProvider` (Light / Dark / Auto / Cream, persisted choice)
+- [x] Top-right sun/moon/palette theme switcher menu (`4` themes)
+- [x] Bottom blur tab bar (`Aaj`, `Plan`, `[+]`, `Focus`, `More`) + center FAB (placeholder quick-add sheet)
+- [x] Splash screen + app icon (`docs/DESIGN.md` brand logo)
+- [x] ESLint, Prettier, Jest baseline + `docs/BUILD-APK.md` instructions
+- [ ] First Android debug/preview APK verified on real phone (`docs/BUILD-APK.md` — requires JDK 17 + Android Studio/SDK or `npx eas-cli build`)
+Test: App opens cleanly, all 4 themes switch and persist across restart, no console/TS errors.
+
+### v0.2 — Tasks Core
+- [ ] `expo-sqlite` + Drizzle ORM schema + initial versioned migration (`tasks`, `settings`)
+- [ ] Add task sheet (text, day chips, time, priority, alarm toggle)
+- [ ] Today (`Aaj`) + Upcoming (`Plan`) lists
+- [ ] Check pop animation, swipe right=done / left=delete, haptics (`useReducedMotion` respected)
+- [ ] Animated progress ring on Today
+Test: App kill karke kholo, tasks persisted hon.
+
+### v0.3 — Reminders & Alarm
+- [ ] Notification permission flow (Hinglish copy)
+- [ ] Task time par notification / exact alarm
+- [ ] Alarm toggle per task + 10 min snooze
+- [ ] Reschedule on app start / device reboot (`RECEIVE_BOOT_COMPLETED`)
+- [ ] Android exact alarm permission + battery unrestricted onboarding guide
+Test: Phone locked + silent mode par bhi real device pe alarm baje.
+
+### v0.4 — Smart Daily Flow
+- [ ] Repeat tasks (daily, weekly days, monthly)
+- [ ] Routine blocks (`Subah`, `Dopahar`, `Shaam`, `Raat`) on Today
+- [ ] `parseTask` Hinglish text parser + Jest unit tests
+- [ ] Edit task screen/sheet
+
+---
+
+## Part B — Profile & Document Vault
+
+### v0.5 — Profile & Document Vault
+- [ ] Profile screen + photo + flexible key/value fields
+- [ ] Default folders (`Education`, `Identity`, `Work`, `Finance`, `Travel`, `Medical`, `Projects`, `Others`) + subfolders
+- [ ] Add document (camera scan/gallery/PDF), multi-page order, metadata, expiry date (`last 4` only for IDs)
+- [ ] Education timeline (`10th`, `12th`, `Graduation/Degree`) linked to docs
+- [ ] App lock (`expo-local-authentication` biometric/PIN + 1-min timeout) + `FLAG_SECURE` on vault screens
+- [ ] Unified metadata search + "Expiring soon" (`60/30/7` days alerts)
+Test: App kill/restart ke baad docs surakshit; lock bina unlock ke na khule; screenshot blocked ho.
+
+### v0.6 — Print, PDF & Encrypted Backup
+- [ ] Single/bundle doc -> PDF + direct print (`expo-print`)
+- [ ] India-ready A4 layouts: Aadhaar/PAN front+back on one A4, passport photo sheet (`4/6/8`), education bundle, profile card
+- [ ] Share via `expo-sharing` with confirm dialog + optional purpose/date watermark
+- [ ] Password-encrypted ZIP export + restore + CSV/JSON base + 30-day backup reminder
+Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par restore ho.
+
+---
+
+## Part C — LifeOS Core
+
+### v0.7 — Workspaces & Money
+- [ ] Workspaces (`personal`, `office`, `startup`, `affiliate`, `group` + sub-workspaces) + top switcher; tasks/notes workspace-scoped
+- [ ] Per-workspace task & finance categories
+- [ ] Accounts (`cash`, `upi`, `bank`, `wallet`) with `opening_paise`, transactions, transfers, `reimbursable` flag
+- [ ] Month report (`opening / income / expense / closing`), category breakdown, CSV export
+- [ ] Mandatory finance Jest suite (`closing(m) == opening(m+1)`, float safety, transfer neutrality, `1000` random tx identity, workspace isolation)
+
+### v0.8 — Calendar, Planner & Goals
+- [ ] Month grid + Important Days (`birthday`, `anniversary`, `exam`, `deadline`, `bill`, yearly repeat, reminders)
+- [ ] Daily + Monthly planner (top 3 monthly goals + month review)
+- [ ] Goals + milestones + progress % + linked tasks
+
+### v0.9 — Ideas, Notes & Document Checklists
+- [ ] Idea Bank + scoring formula (`impact`, `effort`, `cost`, `speed`, `fit`) + verdict (`Build now / Later / Park`) + convert to goal/task
+- [ ] Notes & Knowledge Vault (folders, search, tags, pinned, lock-protected private notes)
+- [ ] Document Checklists linked to Vault docs + expiry warnings + one-tap bundle print
+
+### v1.0 — Personal Release
+- [ ] Dashboard (workspace summary cards, money, goals, upcoming important days, expiring docs, pending reimbursements)
+- [ ] Full security audit (`SECURITY.md`: zero secrets in git, lock works, `FLAG_SECURE`, restore tested on 2nd device)
+- [ ] Erase-all-data (double confirm) + restore guide
+- [ ] Signed release APK + 7-day real daily use QA
+
+---
+
+## Part D — Daily Life Extensions
+- **v1.1 — Voice & Focus:** Mic add (`hi-IN`/`en-IN`) + confirm card, background Focus timer (`25/50/5`) + end alarm
+- **v1.2 — Habits, Stats & Night Review:** Habits + streaks, weekly charts, night review notification
+- **v1.3 — Study, Education & Career:** Subjects, weekly goals, Focus linkage, exams, certificates, skills, applications log
+- **v1.4 — Work & Projects (Per Workspace):** Projects, To do/Doing/Done board, time tracker, work log, invoice reminders
+- **v1.5 — Travel:** Trips, packing checklists, itinerary, Vault ticket links, trip expense tracking
+- **v1.6 — Personal & Home Management:** Grocery list, recurring chores, maintenance, appliance warranties linked to Vault
+- **v1.7 — Daily Briefs:** Morning, Night, and Weekly cross-module summaries (capped nudges, quiet hours)
+
+---
+
+## Part E — Personal Agent
+- **v2.0 — Offline Rules Agent:** Chat + voice UI, workspace-aware Hinglish intent parser across modules, confirm cards, vault search, print shortcuts
+- **v2.1 — Optional LLM Agent:** Tool-calling over local DB, user API key in `expo-secure-store`, per-module toggles, strict privacy filtering (`docs/AGENT.md`)
+
+---
+
+## Later
+Tablet/desktop adaptive layouts, optional self-hosted/isolated encrypted sync, iOS build, home screen widgets.
+
+## Scope Rules
+- Ek version me sirf ek hi theme/milestone — naya idea "Later" me likho.
+- CreatorBharat code/DB/auth/env/routes kabhi touch ya share nahi (`docs/SECURITY.md`).
+- Deploy/publish sirf user ki explicit approval ke baad.
