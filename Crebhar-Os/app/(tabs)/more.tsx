@@ -18,7 +18,7 @@ import { ThemeButton } from '@/components/ThemeButton';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 
-type LiveRoute = '/settings' | '/profile' | '/vault';
+type LiveRoute = '/settings' | '/profile' | '/vault' | '/money';
 
 interface HubTile {
   id: string;
@@ -58,7 +58,8 @@ const TILES: HubTile[] = [
     id: 'money',
     title: 'Money',
     subtitle: 'Workspaces, ledger, bills',
-    badge: 'v0.7',
+    badge: 'Live in v0.7',
+    route: '/money',
     renderIcon: (c) => <Wallet size={20} color={c} />,
   },
   {

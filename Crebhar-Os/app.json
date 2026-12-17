@@ -2,7 +2,7 @@
   "expo": {
     "name": "Crebhar",
     "slug": "crebhar-os",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "crebhar",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.crebhar.os",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#5B4BFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -69,7 +69,8 @@
           "faceIDPermission": "Crebhar Document Vault unlock karne ke liye Face ID / Biometric permission chahiye."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-speech-recognition"
     ],
     "experiments": {
       "typedRoutes": true,

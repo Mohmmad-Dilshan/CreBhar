@@ -41,6 +41,12 @@ export interface CreateTaskInput {
   priority: TaskPriority;
   repeatRule?: string | null;
   alarmOn: boolean;
+  workspaceId?: number | null;
+  categoryId?: number | null;
+  projectId?: number | null;
+  tripId?: number | null;
+  subjectId?: number | null;
+  module?: string | null;
 }
 
 export interface UpcomingGroup {

@@ -15,10 +15,12 @@ import { ProgressRing } from '@/components/ProgressRing';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
+import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatHeaderDate, getGreeting } from '@/core/utils/date';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import { partitionTasks, useTasksStore, type TodayRoutineGroupKey } from '@/features/tasks';
+import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 function RoutineBlockIcon({ groupKey, color }: { groupKey: TodayRoutineGroupKey; color: string }) {
   if (groupKey === 'morning') return <Sunrise size={15} color={color} />;
@@ -40,6 +42,13 @@ export default function TodayScreen() {
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
   const openEditSheet = useTasksStore((s) => s.openEditSheet);
   const clearError = useTasksStore((s) => s.clearError);
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const selectedWorkspaceId = useWorkspacesStore((s) => s.selectedWorkspaceId);
+
+  const expandedWorkspaceIds = useMemo(
+    () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
+    [selectedWorkspaceId, workspaces]
+  );
 
   const dateLabel = formatHeaderDate();
   const greeting = getGreeting();
@@ -51,7 +60,10 @@ export default function TodayScreen() {
     todayPendingCount,
     todayDoneCount,
     todayProgress,
-  } = useMemo(() => partitionTasks(tasks), [tasks]);
+  } = useMemo(
+    () => partitionTasks(tasks, new Date(), expandedWorkspaceIds),
+    [expandedWorkspaceIds, tasks]
+  );
 
   const doneToday = useMemo(() => todayTasks.filter((t) => t.doneAt !== null), [todayTasks]);
 
@@ -75,6 +87,8 @@ export default function TodayScreen() {
           <ProgressRing progress={todayProgress} />
         </View>
       </View>
+
+      <WorkspaceSwitcher />
 
       {error ? (
         <Pressable

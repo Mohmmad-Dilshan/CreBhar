@@ -210,6 +210,12 @@ export const useTasksStore = create<TasksState>((set, get) => ({
               priority: existing.priority,
               repeatRule: existing.repeatRule,
               alarmOn: existing.alarmOn,
+              workspaceId: existing.workspaceId,
+              categoryId: existing.categoryId,
+              projectId: existing.projectId,
+              tripId: existing.tripId,
+              subjectId: existing.subjectId,
+              module: existing.module,
             });
             if (spawned.alarmOn && spawned.dueAt) {
               const notifId = await scheduleTaskAlarm(spawned);

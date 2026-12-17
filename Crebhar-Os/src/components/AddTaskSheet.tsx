@@ -43,6 +43,7 @@ import {
   type TaskPriority,
   type WeekdayCode,
 } from '@/features/tasks';
+import { useWorkspacesStore } from '@/features/workspaces';
 
 type RepeatKind = 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -146,6 +147,10 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
   const addTask = useTasksStore((s) => s.addTask);
   const updateTask = useTasksStore((s) => s.updateTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const activeWsId = useWorkspacesStore((s) => s.selectedWorkspaceId);
+
+  const nonArchivedWorkspaces = useMemo(() => workspaces.filter((w) => !w.archived), [workspaces]);
 
   const initialDay = useMemo(
     () => inferInitialDayState(editingTask, defaultDay),
@@ -167,6 +172,9 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
   const [priority, setPriority] = useState<TaskPriority>(editingTask?.priority ?? 1);
   const [repeatKind, setRepeatKind] = useState<RepeatKind>(initialRepeat.repeatKind);
   const [weeklyCodes, setWeeklyCodes] = useState<WeekdayCode[]>(initialRepeat.weeklyCodes);
+  const [workspaceId, setWorkspaceId] = useState<number | null>(
+    editingTask?.workspaceId ?? activeWsId ?? nonArchivedWorkspaces[0]?.id ?? null
+  );
   const [alarmOn, setAlarmOn] = useState(editingTask ? editingTask.alarmOn : true);
   const [validationMsg, setValidationMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -253,6 +261,7 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
       timeHHMM,
       priority,
       repeatRule,
+      workspaceId,
       alarmOn: finalDayChoice === 'none' ? false : alarmOn,
     };
 
@@ -568,6 +577,42 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
           );
         })}
       </View>
+
+      {nonArchivedWorkspaces.length > 0 ? (
+        <>
+          <Text style={[styles.sectionLabel, { color: colors.mute }]}>Workspace</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.presetsRow}
+          >
+            {nonArchivedWorkspaces.map((ws) => {
+              const active = workspaceId === ws.id;
+              return (
+                <Pressable
+                  key={ws.id}
+                  onPress={() => {
+                    void triggerSelectionHaptic();
+                    setWorkspaceId(ws.id);
+                  }}
+                  style={[
+                    styles.chip,
+                    styles.priorityChip,
+                    { backgroundColor: active ? colors.accent : colors.bg },
+                  ]}
+                >
+                  <View
+                    style={[styles.dot, { backgroundColor: active ? colors.onAccent : ws.color }]}
+                  />
+                  <Text style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}>
+                    {ws.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </>
+      ) : null}
 
       {dayChoice !== 'none' ? (
         <Pressable

@@ -98,6 +98,86 @@ export const education = sqliteTable('education', {
   sortOrder: integer('sort_order').notNull().default(0),
 });
 
+export const workspaces = sqliteTable('workspaces', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  kind: text('kind').notNull().default('personal'), // personal | office | startup | affiliate | group
+  parentId: integer('parent_id'),
+  color: text('color').notNull().default('#5B4BFF'),
+  icon: text('icon').notNull().default('briefcase'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
+export const accounts = sqliteTable('accounts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  type: text('type').notNull().default('bank'), // cash | upi | bank | wallet
+  openingPaise: integer('opening_paise').notNull().default(0),
+  openingDate: text('opening_date').notNull(),
+  archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
+export const categories = sqliteTable('categories', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull().default('expense'), // expense | income | task
+  icon: text('icon').notNull().default('tag'),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+export const transactions = sqliteTable('transactions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  accountId: integer('account_id').notNull(),
+  kind: text('kind').notNull().default('expense'), // income | expense | transfer
+  amountPaise: integer('amount_paise').notNull(),
+  categoryId: integer('category_id'),
+  date: text('date').notNull(),
+  note: text('note'),
+  reimbursable: integer('reimbursable', { mode: 'boolean' }).notNull().default(false),
+  reimbursedAt: text('reimbursed_at'),
+  transferAccountId: integer('transfer_account_id'),
+  tripId: integer('trip_id'),
+  projectId: integer('project_id'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const budgets = sqliteTable('budgets', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  categoryId: integer('category_id').notNull(),
+  month: text('month').notNull(),
+  limitPaise: integer('limit_paise').notNull(),
+});
+
+export const bills = sqliteTable('bills', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  name: text('name').notNull(),
+  amountPaise: integer('amount_paise').notNull(),
+  dueDay: integer('due_day').notNull().default(1),
+  repeatRule: text('repeat_rule').notNull().default('monthly'),
+  alarmOn: integer('alarm_on', { mode: 'boolean' }).notNull().default(true),
+  lastPaidMonth: text('last_paid_month'),
+  notifId: text('notif_id'),
+});
+
+export const loans = sqliteTable('loans', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  person: text('person').notNull(),
+  direction: text('direction').notNull().default('given'), // given | taken
+  amountPaise: integer('amount_paise').notNull(),
+  givenOn: text('given_on').notNull(),
+  dueOn: text('due_on'),
+  settledOn: text('settled_on'),
+  note: text('note'),
+});
+
 export type TaskRowRecord = typeof tasks.$inferSelect;
 export type NewTaskRowRecord = typeof tasks.$inferInsert;
 export type ProfileRowRecord = typeof profile.$inferSelect;
@@ -106,3 +186,10 @@ export type DocFolderRowRecord = typeof docFolders.$inferSelect;
 export type DocumentRowRecord = typeof documents.$inferSelect;
 export type DocFileRowRecord = typeof docFiles.$inferSelect;
 export type EducationRowRecord = typeof education.$inferSelect;
+export type WorkspaceRowRecord = typeof workspaces.$inferSelect;
+export type AccountRowRecord = typeof accounts.$inferSelect;
+export type CategoryRowRecord = typeof categories.$inferSelect;
+export type TransactionRowRecord = typeof transactions.$inferSelect;
+export type BudgetRowRecord = typeof budgets.$inferSelect;
+export type BillRowRecord = typeof bills.$inferSelect;
+export type LoanRowRecord = typeof loans.$inferSelect;

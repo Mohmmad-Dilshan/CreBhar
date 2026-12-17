@@ -110,6 +110,94 @@ CREATE TABLE IF NOT EXISTS \`education\` (
 );
 `;
 
+const m0002 = `
+CREATE TABLE IF NOT EXISTS \`workspaces\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`name\` text NOT NULL,
+	\`kind\` text DEFAULT 'personal' NOT NULL,
+	\`parent_id\` integer,
+	\`color\` text DEFAULT '#5B4BFF' NOT NULL,
+	\`icon\` text DEFAULT 'briefcase' NOT NULL,
+	\`sort_order\` integer DEFAULT 0 NOT NULL,
+	\`archived\` integer DEFAULT 0 NOT NULL,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`accounts\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`name\` text NOT NULL,
+	\`type\` text DEFAULT 'bank' NOT NULL,
+	\`opening_paise\` integer DEFAULT 0 NOT NULL,
+	\`opening_date\` text NOT NULL,
+	\`archived\` integer DEFAULT 0 NOT NULL,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`categories\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`name\` text NOT NULL,
+	\`kind\` text DEFAULT 'expense' NOT NULL,
+	\`icon\` text DEFAULT 'tag' NOT NULL,
+	\`sort_order\` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_categories_ws\` ON \`categories\` (\`workspace_id\`);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`transactions\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`account_id\` integer NOT NULL,
+	\`kind\` text DEFAULT 'expense' NOT NULL,
+	\`amount_paise\` integer NOT NULL,
+	\`category_id\` integer,
+	\`date\` text NOT NULL,
+	\`note\` text,
+	\`reimbursable\` integer DEFAULT 0 NOT NULL,
+	\`reimbursed_at\` text,
+	\`transfer_account_id\` integer,
+	\`trip_id\` integer,
+	\`project_id\` integer,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_tx_ws_date\` ON \`transactions\` (\`workspace_id\`, \`date\`);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_tx_acc_date\` ON \`transactions\` (\`account_id\`, \`date\`);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`budgets\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`category_id\` integer NOT NULL,
+	\`month\` text NOT NULL,
+	\`limit_paise\` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`bills\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`name\` text NOT NULL,
+	\`amount_paise\` integer NOT NULL,
+	\`due_day\` integer DEFAULT 1 NOT NULL,
+	\`repeat_rule\` text DEFAULT 'monthly' NOT NULL,
+	\`alarm_on\` integer DEFAULT 1 NOT NULL,
+	\`last_paid_month\` text,
+	\`notif_id\` text
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`loans\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`person\` text NOT NULL,
+	\`direction\` text DEFAULT 'given' NOT NULL,
+	\`amount_paise\` integer NOT NULL,
+	\`given_on\` text NOT NULL,
+	\`due_on\` text,
+	\`settled_on\` text,
+	\`note\` text
+);
+`;
+
 export const migrations = {
   journal: {
     entries: [
@@ -125,10 +213,17 @@ export const migrations = {
         tag: '0001_v05_profile_vault',
         breakpoints: true,
       },
+      {
+        idx: 2,
+        when: 1765965600000,
+        tag: '0002_v07_workspaces_money',
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
     m0000,
     m0001,
+    m0002,
   },
 };

@@ -1,22 +1,36 @@
 export { getDb, getSqliteClient } from './client';
 export type { CrebharDatabase } from './client';
 export {
+  accounts,
+  bills,
+  budgets,
+  categories,
   docFiles,
   docFolders,
   documents,
   education,
+  loans,
   profile,
   profileFields,
   settings,
   tasks,
+  transactions,
+  workspaces,
 } from './schema';
 export type {
+  AccountRowRecord,
+  BillRowRecord,
+  BudgetRowRecord,
+  CategoryRowRecord,
   DocFileRowRecord,
   DocFolderRowRecord,
   DocumentRowRecord,
   EducationRowRecord,
+  LoanRowRecord,
   NewTaskRowRecord,
   ProfileFieldRowRecord,
   ProfileRowRecord,
   TaskRowRecord,
+  TransactionRowRecord,
+  WorkspaceRowRecord,
 } from './schema';

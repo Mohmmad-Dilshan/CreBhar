@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.6 — Print, PDF & Encrypted Backup (code & checks ready; moving to Part C v0.7 Workspaces + Money)
+**Current version:** v0.7 — Workspaces & Money (completed; moving to v0.8 Calendar, Planner & Goals)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -9,6 +9,7 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 ## Part A — Core Foundation & Tasks
 
 ### v0.1 — Foundation
+
 - [x] Expo + TypeScript strict project setup inside `Crebhar-Os/`, `src/core/` + `src/features/` + `src/components/` structure (`docs/ARCHITECTURE.md`)
 - [x] `src/core/theme/tokens.ts` + `ThemeProvider` (Light / Dark / Auto / Cream, persisted choice)
 - [x] Top-right sun/moon/palette theme switcher menu (`4` themes)
@@ -16,25 +17,28 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 - [x] Splash screen + app icon (`docs/DESIGN.md` brand logo)
 - [x] ESLint, Prettier, Jest baseline + `docs/BUILD-APK.md` + `eas.json` preview APK profile
 - [ ] First Android debug/preview APK verified on real phone (`docs/BUILD-APK.md` — requires JDK 17 + Android Studio/SDK or `npx eas-cli build`)
-Test: App opens cleanly, all 4 themes switch and persist across restart, no console/TS errors.
+      Test: App opens cleanly, all 4 themes switch and persist across restart, no console/TS errors.
 
 ### v0.2 — Tasks Core
+
 - [x] `expo-sqlite` + Drizzle ORM schema + initial versioned migration (`tasks`, `settings`)
 - [x] Add task sheet (`@gorhom/bottom-sheet`: text, notes, day chips, time presets + stepper, priority, alarm toggle)
 - [x] Today (`Aaj`) + Upcoming (`Plan`) lists + overdue section
 - [x] Check pop animation, swipe right=done / left=delete, undo toast, haptics (`useReducedMotion` respected)
 - [x] Animated progress ring on Today
-Test: App kill karke kholo, tasks persisted hon (verify on real phone build).
+      Test: App kill karke kholo, tasks persisted hon (verify on real phone build).
 
 ### v0.3 — Reminders & Alarm
+
 - [x] Notification permission flow (Hinglish modal copy + Settings status)
 - [x] Task time par notification / Android `alarmClock` exact alarm (`crebhar-alarms` channel)
 - [x] Alarm toggle per task + 10 min snooze (notification action + inline `+10m` pill)
 - [x] Reschedule on app start / device reboot (`RECEIVE_BOOT_COMPLETED` + startup sync)
 - [x] Android exact alarm permission + battery unrestricted onboarding guide + 5s test alarm
-Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on final phone build).
+      Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on final phone build).
 
 ### v0.4 — Smart Daily Flow
+
 - [x] Repeat tasks (`daily`, `weekly:MON,...`, `monthly:N`, history preserved + duplicate guard)
 - [x] Routine blocks (`Subah`, `Dopahar`, `Shaam`, `Raat`, `Bina time`) on Today
 - [x] `parseTaskText` Hinglish NLP parser + live suggestion pill + Jest unit tests
@@ -45,43 +49,49 @@ Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on fi
 ## Part B — Profile & Document Vault
 
 ### v0.5 — Profile & Document Vault
+
 - [x] Profile screen + photo + flexible key/value fields (`isForbiddenSecretKey` enforced) + Quick Share
 - [x] Default folders (`Education`, `Identity`, `Work`, `Finance`, `Travel`, `Medical`, `Projects`, `Others`) + subfolders
 - [x] Add document (camera scan/gallery/PDF), multi-page order (`↑/↓`), metadata, expiry date (`last 4` only for IDs)
 - [x] Education timeline (`10th`, `12th`, `Graduation/Degree`) linked to Vault docs
 - [x] App lock (`expo-local-authentication` biometric/PIN + 1-min timeout) + `FLAG_SECURE` (`usePreventScreenCapture`)
 - [x] Unified metadata search + "Expiring soon" (`60/30/7` days alerts)
-Test: App kill/restart ke baad docs surakshit; lock bina unlock ke na khule; screenshot blocked ho (verify on final phone build).
+      Test: App kill/restart ke baad docs surakshit; lock bina unlock ke na khule; screenshot blocked ho (verify on final phone build).
 
 ### v0.6 — Print, PDF & Encrypted Backup
+
 - [x] Single/bundle doc -> PDF + direct print (`expo-print`)
 - [x] India-ready A4 layouts: Aadhaar/PAN front+back on one A4, passport photo sheet (`4/6/8`), education bundle, profile card
 - [x] Share via `expo-sharing` with confirm dialog + optional purpose/date watermark (`For <purpose> only · <date>`)
 - [x] Password-encrypted ZIP export (AES-256-GCM) + restore + CSV/JSON base + 30-day backup reminder
-Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par restore ho (verify on final phone build).
+      Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par restore ho (verify on final phone build).
 
 ---
 
 ## Part C — LifeOS Core
 
 ### v0.7 — Workspaces & Money
-- [ ] Workspaces (`personal`, `office`, `startup`, `affiliate`, `group` + sub-workspaces) + top switcher; tasks/notes workspace-scoped
-- [ ] Per-workspace task & finance categories
-- [ ] Accounts (`cash`, `upi`, `bank`, `wallet`) with `opening_paise`, transactions, transfers, `reimbursable` flag
-- [ ] Month report (`opening / income / expense / closing`), category breakdown, CSV export
-- [ ] Mandatory finance Jest suite (`closing(m) == opening(m+1)`, float safety, transfer neutrality, `1000` random tx identity, workspace isolation)
+
+- [x] Workspaces (`personal`, `office`, `startup`, `affiliate`, `group` + sub-workspaces) + top switcher; tasks/notes workspace-scoped
+- [x] Per-workspace task & finance categories
+- [x] Accounts (`cash`, `upi`, `bank`, `wallet`) with `opening_paise`, transactions, transfers, `reimbursable` flag
+- [x] Month report (`opening / income / expense / closing`), category breakdown, CSV export
+- [x] Mandatory finance Jest suite (`closing(m) == opening(m+1)`, float safety, transfer neutrality, `1000` random tx identity, workspace isolation)
 
 ### v0.8 — Calendar, Planner & Goals
+
 - [ ] Month grid + Important Days (`birthday`, `anniversary`, `exam`, `deadline`, `bill`, yearly repeat, reminders)
 - [ ] Daily + Monthly planner (top 3 monthly goals + month review)
 - [ ] Goals + milestones + progress % + linked tasks
 
 ### v0.9 — Ideas, Notes & Document Checklists
+
 - [ ] Idea Bank + scoring formula (`impact`, `effort`, `cost`, `speed`, `fit`) + verdict (`Build now / Later / Park`) + convert to goal/task
 - [ ] Notes & Knowledge Vault (folders, search, tags, pinned, lock-protected private notes)
 - [ ] Document Checklists linked to Vault docs + expiry warnings + one-tap bundle print
 
 ### v1.0 — Personal Release
+
 - [ ] Dashboard (workspace summary cards, money, goals, upcoming important days, expiring docs, pending reimbursements)
 - [ ] Full security audit (`SECURITY.md`: zero secrets in git, lock works, `FLAG_SECURE`, restore tested on 2nd device)
 - [ ] Erase-all-data (double confirm) + restore guide
@@ -90,6 +100,7 @@ Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par res
 ---
 
 ## Part D — Daily Life Extensions
+
 - **v1.1 — Voice & Focus:** Mic add (`hi-IN`/`en-IN`) + confirm card, background Focus timer (`25/50/5`) + end alarm
 - **v1.2 — Habits, Stats & Night Review:** Habits + streaks, weekly charts, night review notification
 - **v1.3 — Study, Education & Career:** Subjects, weekly goals, Focus linkage, exams, certificates, skills, applications log
@@ -101,15 +112,18 @@ Test: Real A4 PDF/print layout clean aaye; encrypted backup dusre device par res
 ---
 
 ## Part E — Personal Agent
+
 - **v2.0 — Offline Rules Agent:** Chat + voice UI, workspace-aware Hinglish intent parser across modules, confirm cards, vault search, print shortcuts
 - **v2.1 — Optional LLM Agent:** Tool-calling over local DB, user API key in `expo-secure-store`, per-module toggles, strict privacy filtering (`docs/AGENT.md`)
 
 ---
 
 ## Later
+
 Tablet/desktop adaptive layouts, optional self-hosted/isolated encrypted sync, iOS build, home screen widgets.
 
 ## Scope Rules
+
 - Ek version me sirf ek hi theme/milestone — naya idea "Later" me likho.
 - CreatorBharat code/DB/auth/env/routes kabhi touch ya share nahi (`docs/SECURITY.md`).
 - Deploy/publish sirf user ki explicit approval ke baad.

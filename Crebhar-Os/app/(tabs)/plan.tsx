@@ -5,9 +5,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
+import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import { partitionTasks, useTasksStore } from '@/features/tasks';
+import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 export default function PlanScreen() {
   const { colors } = useTheme();
@@ -18,8 +20,18 @@ export default function PlanScreen() {
   const deleteTask = useTasksStore((s) => s.deleteTask);
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
   const openEditSheet = useTasksStore((s) => s.openEditSheet);
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const selectedWorkspaceId = useWorkspacesStore((s) => s.selectedWorkspaceId);
 
-  const { upcomingGroups } = useMemo(() => partitionTasks(tasks), [tasks]);
+  const expandedWorkspaceIds = useMemo(
+    () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
+    [selectedWorkspaceId, workspaces]
+  );
+
+  const { upcomingGroups } = useMemo(
+    () => partitionTasks(tasks, new Date(), expandedWorkspaceIds),
+    [expandedWorkspaceIds, tasks]
+  );
 
   const totalUpcoming = useMemo(
     () =>
@@ -39,6 +51,8 @@ export default function PlanScreen() {
         </View>
         <ThemeButton />
       </View>
+
+      <WorkspaceSwitcher />
 
       {upcomingGroups.length === 0 ? (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>

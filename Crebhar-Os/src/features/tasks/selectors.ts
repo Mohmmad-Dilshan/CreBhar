@@ -60,14 +60,19 @@ function resolveRoutineGroupKey(task: Task): TodayRoutineGroupKey {
 
 export function partitionTasks(
   allTasks: readonly Task[],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  workspaceIds: readonly number[] | null = null
 ): TaskPartitions {
   const todayKey = formatLocalDateKey(referenceDate);
+  const allowedWs = workspaceIds ? new Set(workspaceIds) : null;
   const overdueTasks: Task[] = [];
   const todayTasks: Task[] = [];
   const upcomingMap = new Map<string, Task[]>();
 
   for (const task of allTasks) {
+    if (allowedWs && (task.workspaceId === null || !allowedWs.has(task.workspaceId))) {
+      continue;
+    }
     const dateKey = extractDateKeyFromIso(task.dueAt);
 
     if (dateKey === null || dateKey === todayKey) {
