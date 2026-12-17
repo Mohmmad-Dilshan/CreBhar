@@ -14,7 +14,9 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
 import { ThemeProvider, useTheme } from '@/core/theme';
+import { useGoalsStore } from '@/features/goals';
 import { useMoneyStore } from '@/features/money';
+import { usePlannerStore } from '@/features/planner';
 import { parseNotificationAction, useRemindersStore } from '@/features/reminders';
 import { useTasksStore } from '@/features/tasks';
 import { useWorkspacesStore } from '@/features/workspaces';
@@ -26,6 +28,8 @@ function RootNavigator() {
   const hydrateTasks = useTasksStore((s) => s.hydrate);
   const hydrateWorkspaces = useWorkspacesStore((s) => s.hydrate);
   const hydrateMoney = useMoneyStore((s) => s.hydrate);
+  const hydratePlanner = usePlannerStore((s) => s.hydrate);
+  const hydrateGoals = useGoalsStore((s) => s.hydrate);
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
   const initReminders = useRemindersStore((s) => s.initialize);
@@ -54,7 +58,9 @@ function RootNavigator() {
     void hydrateTasks();
     void hydrateWorkspaces();
     void hydrateMoney();
-  }, [hydrateMoney, hydrateTasks, hydrateWorkspaces, initReminders]);
+    void hydratePlanner();
+    void hydrateGoals();
+  }, [hydrateGoals, hydrateMoney, hydratePlanner, hydrateTasks, hydrateWorkspaces, initReminders]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -109,6 +115,12 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="money/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="goals/index"
           options={{
             animation: 'slide_from_right',
           }}

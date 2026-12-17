@@ -15,6 +15,7 @@ export const tasks = sqliteTable('tasks', {
   projectId: integer('project_id'),
   tripId: integer('trip_id'),
   subjectId: integer('subject_id'),
+  goalId: integer('goal_id'),
   module: text('module'),
   doneAt: text('done_at'),
   createdAt: text('created_at').notNull(),
@@ -178,6 +179,53 @@ export const loans = sqliteTable('loans', {
   note: text('note'),
 });
 
+export const importantDays = sqliteTable('important_days', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  title: text('title').notNull(),
+  date: text('date').notNull(), // YYYY-MM-DD
+  kind: text('kind').notNull().default('custom'), // birthday | anniversary | deadline | renewal | exam | custom
+  repeatYearly: integer('repeat_yearly', { mode: 'boolean' }).notNull().default(true),
+  remindDaysBefore: integer('remind_days_before').notNull().default(1),
+  workspaceId: integer('workspace_id'),
+  notifId: text('notif_id'),
+  note: text('note'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const monthlyReviews = sqliteTable('monthly_reviews', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id'),
+  month: text('month').notNull(), // YYYY-MM
+  topFocusJson: text('top_focus_json').notNull().default('[]'),
+  wins: text('wins'),
+  misses: text('misses'),
+  nextFocus: text('next_focus'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const goals = sqliteTable('goals', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  unit: text('unit').notNull().default('%'),
+  targetValue: integer('target_value').notNull().default(100),
+  currentValue: integer('current_value').notNull().default(0),
+  deadline: text('deadline'),
+  status: text('status').notNull().default('active'), // active | done | paused
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const milestones = sqliteTable('milestones', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  goalId: integer('goal_id').notNull(),
+  title: text('title').notNull(),
+  done: integer('done', { mode: 'boolean' }).notNull().default(false),
+  dueDate: text('due_date'),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
 export type TaskRowRecord = typeof tasks.$inferSelect;
 export type NewTaskRowRecord = typeof tasks.$inferInsert;
 export type ProfileRowRecord = typeof profile.$inferSelect;
@@ -193,3 +241,7 @@ export type TransactionRowRecord = typeof transactions.$inferSelect;
 export type BudgetRowRecord = typeof budgets.$inferSelect;
 export type BillRowRecord = typeof bills.$inferSelect;
 export type LoanRowRecord = typeof loans.$inferSelect;
+export type ImportantDayRowRecord = typeof importantDays.$inferSelect;
+export type MonthlyReviewRowRecord = typeof monthlyReviews.$inferSelect;
+export type GoalRowRecord = typeof goals.$inferSelect;
+export type MilestoneRowRecord = typeof milestones.$inferSelect;

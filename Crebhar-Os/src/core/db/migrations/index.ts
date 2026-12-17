@@ -198,6 +198,59 @@ CREATE TABLE IF NOT EXISTS \`loans\` (
 );
 `;
 
+const m0003 = `
+ALTER TABLE \`tasks\` ADD COLUMN \`goal_id\` integer;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`important_days\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`title\` text NOT NULL,
+	\`date\` text NOT NULL,
+	\`kind\` text DEFAULT 'custom' NOT NULL,
+	\`repeat_yearly\` integer DEFAULT 1 NOT NULL,
+	\`remind_days_before\` integer DEFAULT 1 NOT NULL,
+	\`workspace_id\` integer,
+	\`notif_id\` text,
+	\`note\` text,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`monthly_reviews\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer,
+	\`month\` text NOT NULL,
+	\`top_focus_json\` text DEFAULT '[]' NOT NULL,
+	\`wins\` text,
+	\`misses\` text,
+	\`next_focus\` text,
+	\`updated_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`goals\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer NOT NULL,
+	\`title\` text NOT NULL,
+	\`description\` text,
+	\`unit\` text DEFAULT '%' NOT NULL,
+	\`target_value\` integer DEFAULT 100 NOT NULL,
+	\`current_value\` integer DEFAULT 0 NOT NULL,
+	\`deadline\` text,
+	\`status\` text DEFAULT 'active' NOT NULL,
+	\`created_at\` text NOT NULL,
+	\`updated_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`milestones\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`goal_id\` integer NOT NULL,
+	\`title\` text NOT NULL,
+	\`done\` integer DEFAULT 0 NOT NULL,
+	\`due_date\` text,
+	\`sort_order\` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_milestones_goal\` ON \`milestones\` (\`goal_id\`, \`sort_order\`);
+`;
+
 export const migrations = {
   journal: {
     entries: [
@@ -219,11 +272,18 @@ export const migrations = {
         tag: '0002_v07_workspaces_money',
         breakpoints: true,
       },
+      {
+        idx: 3,
+        when: 1765969200000,
+        tag: '0003_v08_planner_goals',
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
     m0000,
     m0001,
     m0002,
+    m0003,
   },
 };

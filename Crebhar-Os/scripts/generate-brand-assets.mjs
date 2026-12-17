@@ -157,7 +157,9 @@ function renderBrandIcon(size, options) {
         const topEndY = 50 + arcRadius * Math.sin(-openHalf);
         const botEndX = 50 + arcRadius * Math.cos(openHalf);
         const botEndY = 50 + arcRadius * Math.sin(openHalf);
-        dArc = Math.min(Math.hypot(sx - topEndX, sy - topEndY), Math.hypot(sx - botEndX, sy - botEndY)) - halfStrokeC;
+        dArc =
+          Math.min(Math.hypot(sx - topEndX, sy - topEndY), Math.hypot(sx - botEndX, sy - botEndY)) -
+          halfStrokeC;
       }
       const cAlpha = 1 - smoothstep(-aa * 0.45, aa * 0.45, dArc);
       if (cAlpha > 0) {
@@ -180,10 +182,7 @@ function renderBrandIcon(size, options) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-fs.writeFileSync(
-  path.join(OUT_DIR, 'icon.png'),
-  renderBrandIcon(1024, { drawSquircle: true })
-);
+fs.writeFileSync(path.join(OUT_DIR, 'icon.png'), renderBrandIcon(1024, { drawSquircle: true }));
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'splash-icon.png'),
@@ -221,10 +220,7 @@ fs.writeFileSync(
   })
 );
 
-fs.writeFileSync(
-  path.join(OUT_DIR, 'favicon.png'),
-  renderBrandIcon(64, { drawSquircle: true })
-);
+fs.writeFileSync(path.join(OUT_DIR, 'favicon.png'), renderBrandIcon(64, { drawSquircle: true }));
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'notification-icon.png'),

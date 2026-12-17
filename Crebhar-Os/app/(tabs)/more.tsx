@@ -18,7 +18,7 @@ import { ThemeButton } from '@/components/ThemeButton';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 
-type LiveRoute = '/settings' | '/profile' | '/vault' | '/money';
+type LiveRoute = '/settings' | '/profile' | '/vault' | '/money' | '/goals';
 
 interface HubTile {
   id: string;
@@ -64,9 +64,10 @@ const TILES: HubTile[] = [
   },
   {
     id: 'goals',
-    title: 'Goals & Ideas',
-    subtitle: 'Milestones, idea score',
-    badge: 'v0.8–v0.9',
+    title: 'Goals & Milestones',
+    subtitle: 'Targets, milestones, tasks',
+    badge: 'Live in v0.8',
+    route: '/goals',
     renderIcon: (c) => <Target size={20} color={c} />,
   },
   {

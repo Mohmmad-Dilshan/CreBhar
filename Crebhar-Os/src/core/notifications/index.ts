@@ -7,6 +7,7 @@ export {
   SNOOZE_MINUTES_DEFAULT,
 } from './constants';
 export {
+  cancelNotificationById,
   cancelTaskAlarm,
   getNotificationPermissionInfo,
   initializeNotifications,
@@ -15,6 +16,7 @@ export {
   rescheduleAllTaskAlarms,
   schedule30DayBackupReminder,
   scheduleDocumentExpiryAlerts,
+  scheduleOneShotReminderNotification,
   scheduleTaskAlarm,
   scheduleTestAlarmNotification,
 } from './scheduler';

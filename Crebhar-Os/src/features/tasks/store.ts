@@ -215,6 +215,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
               projectId: existing.projectId,
               tripId: existing.tripId,
               subjectId: existing.subjectId,
+              goalId: existing.goalId,
               module: existing.module,
             });
             if (spawned.alarmOn && spawned.dueAt) {

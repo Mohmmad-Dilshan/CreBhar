@@ -3,6 +3,7 @@
 Har module `src/features/<name>/` me rahega aur apne tables/screens own karega. **Modules ek-dusre ko direct import nahi karenge; shared utilities/events `src/core/` me rahengi.** Settings me har module toggleable hoga.
 
 ## Core Modules
+
 1. **Today & Dashboard (`v0.1–v1.0`):** Routine timeline (`Subah / Dopahar / Shaam / Raat`), progress ring, workspace switcher, summary cards (tasks, money, goals, important days, expiring docs, pending reimbursements).
 2. **Tasks & Planner (`v0.2–v0.8`):** Tasks, repeat rules, alarms, daily view + monthly grid + top 3 monthly goals + month review.
 3. **Profile & Document Vault (`v0.5–v0.6`):** `docs/DOCUMENT-VAULT.md`.

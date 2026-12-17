@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.7 — Workspaces & Money (completed; moving to v0.8 Calendar, Planner & Goals)
+**Current version:** v0.8 — Calendar, Planner & Goals (completed; moving to v0.9 Ideas, Notes & Checklists)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -80,9 +80,9 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 
 ### v0.8 — Calendar, Planner & Goals
 
-- [ ] Month grid + Important Days (`birthday`, `anniversary`, `exam`, `deadline`, `bill`, yearly repeat, reminders)
-- [ ] Daily + Monthly planner (top 3 monthly goals + month review)
-- [ ] Goals + milestones + progress % + linked tasks
+- [x] Month grid + Important Days (`birthday`, `anniversary`, `exam`, `deadline`, `bill`, yearly repeat, reminders)
+- [x] Daily + Monthly planner (top 3 monthly goals + month review)
+- [x] Goals + milestones + progress % + linked tasks
 
 ### v0.9 — Ideas, Notes & Document Checklists
 

@@ -67,6 +67,7 @@ function makeTask(overrides: Partial<Task> & { id: number; title: string }): Tas
     projectId: null,
     tripId: null,
     subjectId: null,
+    goalId: null,
     module: null,
     doneAt: null,
     createdAt: '2026-12-17T08:00:00.000Z',

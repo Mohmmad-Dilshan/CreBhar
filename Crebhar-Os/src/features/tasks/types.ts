@@ -25,6 +25,7 @@ export interface Task {
   projectId: number | null;
   tripId: number | null;
   subjectId: number | null;
+  goalId: number | null;
   module: string | null;
   doneAt: string | null;
   createdAt: string;
@@ -46,6 +47,7 @@ export interface CreateTaskInput {
   projectId?: number | null;
   tripId?: number | null;
   subjectId?: number | null;
+  goalId?: number | null;
   module?: string | null;
 }
 

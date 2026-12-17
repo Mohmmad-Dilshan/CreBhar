@@ -346,3 +346,60 @@ export async function schedule30DayBackupReminder(
     return null;
   }
 }
+
+export async function scheduleOneShotReminderNotification(params: {
+  title: string;
+  body: string;
+  triggerDate: Date;
+  data?: Record<string, unknown>;
+  exact?: boolean;
+  nowMs?: number;
+}): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const nowMs = params.nowMs ?? Date.now();
+  if (params.triggerDate.getTime() <= nowMs + 1500) {
+    return null;
+  }
+  await initializeNotifications();
+  const content: NotificationContentInput = {
+    title: params.title,
+    body: params.body,
+    sound: 'default',
+    priority: params.exact ? AndroidNotificationPriority.MAX : AndroidNotificationPriority.HIGH,
+    data: params.data,
+  };
+  try {
+    return await scheduleNotificationAsync({
+      content,
+      trigger: {
+        type: SchedulableTriggerInputTypes.DATE,
+        date: params.triggerDate,
+        channelId: params.exact ? CHANNEL_ALARMS : CHANNEL_REMINDERS,
+        delivery: params.exact ? 'alarmClock' : 'bestEffort',
+      },
+    });
+  } catch {
+    try {
+      return await scheduleNotificationAsync({
+        content,
+        trigger: {
+          type: SchedulableTriggerInputTypes.DATE,
+          date: params.triggerDate,
+          channelId: CHANNEL_REMINDERS,
+          delivery: 'bestEffort',
+        },
+      });
+    } catch {
+      return null;
+    }
+  }
+}
+
+export async function cancelNotificationById(notifId: string | null): Promise<void> {
+  if (!notifId || Platform.OS === 'web') return;
+  try {
+    await cancelScheduledNotificationAsync(notifId);
+  } catch {
+    // Ignore stale notification ID
+  }
+}
