@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.3 — Reminders & Alarm (code & checks ready; moving to v0.4 before final APK build)
+**Current version:** v0.4 — Smart Daily Flow (code & checks ready; moving to v0.5 Document Vault)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -35,10 +35,10 @@ Test: App kill karke kholo, tasks persisted hon (verify on real phone build).
 Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on final phone build).
 
 ### v0.4 — Smart Daily Flow
-- [ ] Repeat tasks (daily, weekly days, monthly)
-- [ ] Routine blocks (`Subah`, `Dopahar`, `Shaam`, `Raat`) on Today
-- [ ] `parseTask` Hinglish text parser + Jest unit tests
-- [ ] Edit task screen/sheet
+- [x] Repeat tasks (`daily`, `weekly:MON,...`, `monthly:N`, history preserved + duplicate guard)
+- [x] Routine blocks (`Subah`, `Dopahar`, `Shaam`, `Raat`, `Bina time`) on Today
+- [x] `parseTaskText` Hinglish NLP parser + live suggestion pill + Jest unit tests
+- [x] Edit task sheet (tap any task to edit title, notes, date, time, repeat, priority, alarm, delete)
 
 ---
 
