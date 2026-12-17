@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.1 — Foundation (code & checks ready; Android APK run pending JDK/SDK or EAS build)
+**Current version:** v0.2 — Tasks Core (code & checks ready; awaiting real-device Android APK QA before v0.3)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -14,17 +14,17 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 - [x] Top-right sun/moon/palette theme switcher menu (`4` themes)
 - [x] Bottom blur tab bar (`Aaj`, `Plan`, `[+]`, `Focus`, `More`) + center FAB (placeholder quick-add sheet)
 - [x] Splash screen + app icon (`docs/DESIGN.md` brand logo)
-- [x] ESLint, Prettier, Jest baseline + `docs/BUILD-APK.md` instructions
+- [x] ESLint, Prettier, Jest baseline + `docs/BUILD-APK.md` + `eas.json` preview APK profile
 - [ ] First Android debug/preview APK verified on real phone (`docs/BUILD-APK.md` — requires JDK 17 + Android Studio/SDK or `npx eas-cli build`)
 Test: App opens cleanly, all 4 themes switch and persist across restart, no console/TS errors.
 
 ### v0.2 — Tasks Core
-- [ ] `expo-sqlite` + Drizzle ORM schema + initial versioned migration (`tasks`, `settings`)
-- [ ] Add task sheet (text, day chips, time, priority, alarm toggle)
-- [ ] Today (`Aaj`) + Upcoming (`Plan`) lists
-- [ ] Check pop animation, swipe right=done / left=delete, haptics (`useReducedMotion` respected)
-- [ ] Animated progress ring on Today
-Test: App kill karke kholo, tasks persisted hon.
+- [x] `expo-sqlite` + Drizzle ORM schema + initial versioned migration (`tasks`, `settings`)
+- [x] Add task sheet (`@gorhom/bottom-sheet`: text, notes, day chips, time presets + stepper, priority, alarm toggle)
+- [x] Today (`Aaj`) + Upcoming (`Plan`) lists + overdue section
+- [x] Check pop animation, swipe right=done / left=delete, undo toast, haptics (`useReducedMotion` respected)
+- [x] Animated progress ring on Today
+Test: App kill karke kholo, tasks persisted hon (verify on real phone build).
 
 ### v0.3 — Reminders & Alarm
 - [ ] Notification permission flow (Hinglish copy)
