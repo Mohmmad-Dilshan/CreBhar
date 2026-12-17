@@ -7,11 +7,12 @@ import {
   Mic,
   Moon,
   Plus,
+  Sparkles,
   Sun,
   Sunrise,
   Sunset,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressRing } from '@/components/ProgressRing';
@@ -19,13 +20,26 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import {
+  buildDailyBrief,
+  DEFAULT_QUIET_HOURS,
+  loadQuietHoursConfig,
+  type QuietHoursConfig,
+} from '@/core/briefs';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
-import { rupeesInputToPaise } from '@/core/utils/currency';
+import {
+  formatCurrentMonthYYYYMM,
+  formatPaiseToInr,
+  rupeesInputToPaise,
+} from '@/core/utils/currency';
 import { formatHeaderDate, formatLocalDateKey, getGreeting } from '@/core/utils/date';
 import { triggerLightHaptic } from '@/core/utils/haptics';
-import { useFocusStore } from '@/features/focus';
-import { useMoneyStore } from '@/features/money';
+import { summarizeFocusDay, useFocusStore } from '@/features/focus';
+import { useHabitsStore } from '@/features/habits';
+import { computeWorkspaceMonthSummary, useMoneyStore } from '@/features/money';
+import { daysUntilOccurrence, usePlannerStore } from '@/features/planner';
 import { partitionTasks, useTasksStore, type TodayRoutineGroupKey } from '@/features/tasks';
+import { useVaultStore } from '@/features/vault';
 import { VoiceCaptureModal, type VoiceParsedSuggestion } from '@/features/voice';
 import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
@@ -55,9 +69,21 @@ export default function TodayScreen() {
   const workspaces = useWorkspacesStore((s) => s.workspaces);
   const selectedWorkspaceId = useWorkspacesStore((s) => s.selectedWorkspaceId);
   const startFocusTimer = useFocusStore((s) => s.startTimer);
+  const focusSessions = useFocusStore((s) => s.sessions);
+  const habits = useHabitsStore((s) => s.habits);
+  const habitLogs = useHabitsStore((s) => s.logs);
   const accounts = useMoneyStore((s) => s.accounts);
+  const transactions = useMoneyStore((s) => s.transactions);
   const addTransaction = useMoneyStore((s) => s.addTransaction);
+  const importantDays = usePlannerStore((s) => s.importantDays);
+  const documents = useVaultStore((s) => s.documents);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [briefExpanded, setBriefExpanded] = useState(false);
+  const [quietHours, setQuietHours] = useState<QuietHoursConfig>(DEFAULT_QUIET_HOURS);
+
+  useEffect(() => {
+    void loadQuietHoursConfig().then(setQuietHours);
+  }, []);
 
   const activeWriteWsId = useMemo(() => {
     if (selectedWorkspaceId !== null) return selectedWorkspaceId;
@@ -132,6 +158,68 @@ export default function TodayScreen() {
 
   const hasAnyTodayOrOverdue = overdueTasks.length > 0 || todayTasks.length > 0;
 
+  const dailyBrief = useMemo(() => {
+    const now = new Date();
+    const todayKey = formatLocalDateKey(now);
+    const activeHabits = habits.filter((h) => !h.archived);
+    const doneHabitIds = new Set(
+      habitLogs.filter((l) => l.date === todayKey && l.done).map((l) => l.habitId)
+    );
+    const pendingHabitsCount = activeHabits.filter((h) => !doneHabitIds.has(h.id)).length;
+    const focusToday = summarizeFocusDay(focusSessions, todayKey);
+    const moneyMonth = computeWorkspaceMonthSummary(
+      transactions,
+      expandedWorkspaceIds,
+      formatCurrentMonthYYYYMM(now)
+    );
+    const upcomingImp = importantDays
+      .map((d) => ({ title: d.title, daysLeft: daysUntilOccurrence(d, now) }))
+      .filter(
+        (x): x is { title: string; daysLeft: number } => x.daysLeft !== null && x.daysLeft <= 7
+      )
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const expiringDocsSoon = documents
+      .filter((doc) => doc.expiryDate !== null)
+      .map((doc) => {
+        const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(doc.expiryDate ?? '');
+        if (!parts) return null;
+        const dt = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+        const daysLeft = Math.round((dt.getTime() - todayStart.getTime()) / 86400000);
+        return daysLeft <= 14 ? { title: doc.title, daysLeft } : null;
+      })
+      .filter((x): x is { title: string; daysLeft: number } => x !== null);
+
+    return buildDailyBrief({
+      now,
+      quietHours,
+      pendingTodayCount: todayPendingCount,
+      doneTodayCount: todayDoneCount,
+      overdueCount: overdueTasks.length,
+      pendingHabitsCount,
+      focusMinutesToday: focusToday.totalMinutes,
+      expiringDocsSoon,
+      pendingReimbursementInr:
+        moneyMonth.pendingReimbursementPaise > 0
+          ? formatPaiseToInr(moneyMonth.pendingReimbursementPaise)
+          : null,
+      upcomingImportantDays: upcomingImp,
+    });
+  }, [
+    documents,
+    expandedWorkspaceIds,
+    focusSessions,
+    habitLogs,
+    habits,
+    importantDays,
+    overdueTasks.length,
+    quietHours,
+    todayDoneCount,
+    todayPendingCount,
+    transactions,
+  ]);
+
   return (
     <ScreenContainer>
       <View style={styles.header}>
@@ -172,6 +260,35 @@ export default function TodayScreen() {
       </View>
 
       <WorkspaceSwitcher />
+
+      {/* Daily Brief Card */}
+      <Pressable
+        onPress={() => setBriefExpanded((prev) => !prev)}
+        style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+      >
+        <View style={styles.briefHeader}>
+          <Sparkles size={15} color={colors.accent} />
+          <Text style={[styles.briefTitle, { color: colors.ink }]}>{dailyBrief.heading}</Text>
+          <Text style={[styles.briefBadge, { color: colors.mute }]}>
+            {dailyBrief.quietHoursActive ? 'Quiet mode' : briefExpanded ? 'Hide' : 'Details'}
+          </Text>
+        </View>
+        <Text style={[styles.briefSummary, { color: colors.mute }]}>{dailyBrief.summaryLine}</Text>
+        {briefExpanded ? (
+          <View style={styles.briefBody}>
+            {dailyBrief.bullets.map((b) => (
+              <Text key={b} style={[styles.briefSummary, { color: colors.ink }]}>
+                • {b}
+              </Text>
+            ))}
+            {dailyBrief.nudges.map((n) => (
+              <Text key={n.id} style={[styles.briefNudge, { color: colors.sun }]}>
+                {n.title}: {n.detail}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </Pressable>
 
       {error ? (
         <Pressable
@@ -327,6 +444,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  briefCard: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    gap: 4,
+  },
+  briefHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  briefTitle: { ...typography.bodyStrong, flex: 1 },
+  briefBadge: { ...typography.caption },
+  briefSummary: { ...typography.caption },
+  briefBody: { marginTop: 4, gap: 3 },
+  briefNudge: { ...typography.caption, fontWeight: '600' },
   errorBanner: {
     borderRadius: radius.sm,
     borderWidth: 1,

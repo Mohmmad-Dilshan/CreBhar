@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v1.4 — Voice & Focus, Habits & Stats, Study & Career, and Work & Projects completed (moving to v1.5–v1.7)
+**Current version:** v1.7 — All Part D Daily Life Extensions (v1.1–v1.7) completed; moving to Part E Personal Agent (v2.0–v2.1)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -105,9 +105,9 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 - [x] **v1.2 — Habits, Stats & Night Review:** Habits + streaks, weekly charts, night review notification
 - [x] **v1.3 — Study, Education & Career:** Subjects, weekly goals, Focus linkage, exams, certificates, skills, applications log
 - [x] **v1.4 — Work & Projects (Per Workspace):** Projects, To do/Doing/Done board, time tracker, work log, invoice reminders
-- **v1.5 — Travel:** Trips, packing checklists, itinerary, Vault ticket links, trip expense tracking
-- **v1.6 — Personal & Home Management:** Grocery list, recurring chores, maintenance, appliance warranties linked to Vault
-- **v1.7 — Daily Briefs:** Morning, Night, and Weekly cross-module summaries (capped nudges, quiet hours)
+- [x] **v1.5 — Travel:** Trips, packing checklists, itinerary, Vault ticket links, trip expense tracking
+- [x] **v1.6 — Personal & Home Management:** Grocery list, recurring chores, maintenance, appliance warranties linked to Vault
+- [x] **v1.7 — Daily Briefs:** Morning, Night, and Weekly cross-module summaries (capped nudges, quiet hours)
 
 ---
 

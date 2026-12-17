@@ -438,6 +438,47 @@ CREATE TABLE IF NOT EXISTS \`work_logs\` (
 );
 `;
 
+const m0009 = `
+CREATE TABLE IF NOT EXISTS \`trips\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 1 NOT NULL,
+	\`title\` text NOT NULL,
+	\`destination\` text NOT NULL,
+	\`start_date\` text NOT NULL,
+	\`end_date\` text,
+	\`budget_paise\` integer DEFAULT 0 NOT NULL,
+	\`notes\` text,
+	\`status\` text DEFAULT 'upcoming' NOT NULL,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`trip_items\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`trip_id\` integer NOT NULL,
+	\`kind\` text DEFAULT 'packing' NOT NULL,
+	\`title\` text NOT NULL,
+	\`day_date\` text,
+	\`done\` integer DEFAULT 0 NOT NULL,
+	\`document_id\` integer,
+	\`sort_order\` integer DEFAULT 0 NOT NULL
+);
+`;
+
+const m0010 = `
+CREATE TABLE IF NOT EXISTS \`home_items\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 1 NOT NULL,
+	\`kind\` text DEFAULT 'grocery' NOT NULL,
+	\`title\` text NOT NULL,
+	\`quantity_or_cadence\` text,
+	\`due_date\` text,
+	\`done\` integer DEFAULT 0 NOT NULL,
+	\`document_id\` integer,
+	\`notes\` text,
+	\`created_at\` text NOT NULL
+);
+`;
+
 export const migrations = {
   journal: {
     entries: [
@@ -495,6 +536,18 @@ export const migrations = {
         tag: '0008_v14_work_projects',
         breakpoints: true,
       },
+      {
+        idx: 9,
+        when: 1765990800000,
+        tag: '0009_v15_travel',
+        breakpoints: true,
+      },
+      {
+        idx: 10,
+        when: 1765994400000,
+        tag: '0010_v16_home_items',
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
@@ -507,5 +560,7 @@ export const migrations = {
     m0006,
     m0007,
     m0008,
+    m0009,
+    m0010,
   },
 };

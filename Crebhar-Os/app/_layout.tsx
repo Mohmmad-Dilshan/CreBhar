@@ -19,6 +19,7 @@ import { useChecklistsStore } from '@/features/checklists';
 import { useFocusStore } from '@/features/focus';
 import { useGoalsStore } from '@/features/goals';
 import { useHabitsStore } from '@/features/habits';
+import { useHomeStore } from '@/features/home';
 import { useIdeasStore } from '@/features/ideas';
 import { useMoneyStore } from '@/features/money';
 import { useNotesStore } from '@/features/notes';
@@ -26,6 +27,7 @@ import { usePlannerStore } from '@/features/planner';
 import { parseNotificationAction, useRemindersStore } from '@/features/reminders';
 import { useStudyStore } from '@/features/study';
 import { useTasksStore } from '@/features/tasks';
+import { useTravelStore } from '@/features/travel';
 import { useWorkStore } from '@/features/work';
 import { useWorkspacesStore } from '@/features/workspaces';
 
@@ -46,6 +48,8 @@ function RootNavigator() {
   const hydrateHabits = useHabitsStore((s) => s.hydrate);
   const hydrateStudy = useStudyStore((s) => s.hydrate);
   const hydrateWork = useWorkStore((s) => s.hydrate);
+  const hydrateTravel = useTravelStore((s) => s.hydrate);
+  const hydrateHome = useHomeStore((s) => s.hydrate);
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
   const initReminders = useRemindersStore((s) => s.initialize);
@@ -84,11 +88,14 @@ function RootNavigator() {
     void hydrateHabits();
     void hydrateStudy();
     void hydrateWork();
+    void hydrateTravel();
+    void hydrateHome();
   }, [
     hydrateChecklists,
     hydrateFocus,
     hydrateGoals,
     hydrateHabits,
+    hydrateHome,
     hydrateIdeas,
     hydrateMoney,
     hydrateNotes,
@@ -96,6 +103,7 @@ function RootNavigator() {
     hydrateStudy,
     hydrateTasks,
     hydrateToggles,
+    hydrateTravel,
     hydrateWork,
     hydrateWorkspaces,
     initReminders,
@@ -208,6 +216,18 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="work/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="travel/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="home/index"
           options={{
             animation: 'slide_from_right',
           }}

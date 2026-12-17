@@ -18,6 +18,7 @@ export {
   goals,
   habitLogs,
   habits,
+  homeItems,
   ideas,
   importantDays,
   loans,
@@ -34,6 +35,8 @@ export {
   tasks,
   timeEntries,
   transactions,
+  tripItems,
+  trips,
   workLogs,
   workspaces,
 } from './schema';
@@ -55,6 +58,7 @@ export type {
   GoalRowRecord,
   HabitLogRowRecord,
   HabitRowRecord,
+  HomeItemRowRecord,
   IdeaRowRecord,
   ImportantDayRowRecord,
   LoanRowRecord,
@@ -71,6 +75,8 @@ export type {
   TaskRowRecord,
   TimeEntryRowRecord,
   TransactionRowRecord,
+  TripItemRowRecord,
+  TripRowRecord,
   WorkLogRowRecord,
   WorkspaceRowRecord,
 } from './schema';

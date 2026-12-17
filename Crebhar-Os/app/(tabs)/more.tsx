@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   FileText,
   Flame,
+  Home,
   LayoutDashboard,
   Lightbulb,
   Plane,
@@ -38,7 +39,9 @@ type LiveRoute =
   | '/habits'
   | '/stats'
   | '/study'
-  | '/work';
+  | '/work'
+  | '/travel'
+  | '/home';
 
 interface HubTile {
   id: string;
@@ -169,8 +172,18 @@ const TILES: HubTile[] = [
     toggleKey: 'travel',
     title: 'Travel',
     subtitle: 'Trips, packing, tickets',
-    badge: 'v1.5',
+    badge: 'Live in v1.5',
+    route: '/travel',
     renderIcon: (c) => <Plane size={20} color={c} />,
+  },
+  {
+    id: 'home',
+    toggleKey: 'home',
+    title: 'Personal & Home',
+    subtitle: 'Grocery, chores, warranties',
+    badge: 'Live in v1.6',
+    route: '/home',
+    renderIcon: (c) => <Home size={20} color={c} />,
   },
   {
     id: 'agent',

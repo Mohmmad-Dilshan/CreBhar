@@ -397,6 +397,43 @@ export const workLogs = sqliteTable('work_logs', {
   createdAt: text('created_at').notNull(),
 });
 
+export const trips = sqliteTable('trips', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(1),
+  title: text('title').notNull(),
+  destination: text('destination').notNull(),
+  startDate: text('start_date').notNull(),
+  endDate: text('end_date'),
+  budgetPaise: integer('budget_paise').notNull().default(0),
+  notes: text('notes'),
+  status: text('status').notNull().default('upcoming'), // upcoming | ongoing | done
+  createdAt: text('created_at').notNull(),
+});
+
+export const tripItems = sqliteTable('trip_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tripId: integer('trip_id').notNull(),
+  kind: text('kind').notNull().default('packing'), // packing | itinerary | ticket
+  title: text('title').notNull(),
+  dayDate: text('day_date'),
+  done: integer('done', { mode: 'boolean' }).notNull().default(false),
+  documentId: integer('document_id'),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+export const homeItems = sqliteTable('home_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(1),
+  kind: text('kind').notNull().default('grocery'), // grocery | chore | maintenance | warranty
+  title: text('title').notNull(),
+  quantityOrCadence: text('quantity_or_cadence'),
+  dueDate: text('due_date'),
+  done: integer('done', { mode: 'boolean' }).notNull().default(false),
+  documentId: integer('document_id'),
+  notes: text('notes'),
+  createdAt: text('created_at').notNull(),
+});
+
 export type TaskRowRecord = typeof tasks.$inferSelect;
 export type NewTaskRowRecord = typeof tasks.$inferInsert;
 export type ProfileRowRecord = typeof profile.$inferSelect;
@@ -432,3 +469,6 @@ export type ApplicationRowRecord = typeof applications.$inferSelect;
 export type ProjectRowRecord = typeof projects.$inferSelect;
 export type TimeEntryRowRecord = typeof timeEntries.$inferSelect;
 export type WorkLogRowRecord = typeof workLogs.$inferSelect;
+export type TripRowRecord = typeof trips.$inferSelect;
+export type TripItemRowRecord = typeof tripItems.$inferSelect;
+export type HomeItemRowRecord = typeof homeItems.$inferSelect;

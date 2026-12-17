@@ -31,6 +31,12 @@ import {
   restoreEncryptedBackupFromFile,
 } from '@/core/backup';
 import {
+  DEFAULT_QUIET_HOURS,
+  loadQuietHoursConfig,
+  saveQuietHoursConfig,
+  type QuietHoursConfig,
+} from '@/core/briefs';
+import {
   ERASE_CONFIRMATION_PHRASE,
   eraseAllCrebharData,
   isValidEraseConfirmation,
@@ -86,6 +92,7 @@ export default function SettingsScreen() {
   const [eraseModalOpen, setEraseModalOpen] = useState(false);
   const [erasePhrase, setErasePhrase] = useState('');
   const [eraseBusy, setEraseBusy] = useState(false);
+  const [quietHours, setQuietHours] = useState<QuietHoursConfig>(DEFAULT_QUIET_HOURS);
 
   const rehydrateAllStores = async () => {
     await Promise.all([
@@ -104,6 +111,7 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     void loadLastBackupAt().then(setLastBackupAt);
+    void loadQuietHoursConfig().then(setQuietHours);
   }, []);
 
   const backupDue = isBackupOverdue(lastBackupAt);
@@ -407,6 +415,28 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </Pressable>
+
+        <View
+          style={[
+            styles.themeRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Quiet Hours (10 PM – 7 AM)</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Raat ko Daily Brief nudges aur non-critical prompts mute rakho
+            </Text>
+          </View>
+          <Switch
+            value={quietHours.enabled}
+            onValueChange={(enabled) => {
+              const next: QuietHoursConfig = { ...quietHours, enabled };
+              setQuietHours(next);
+              void saveQuietHoursConfig(next);
+            }}
+          />
+        </View>
       </View>
 
       <Text style={[styles.sectionTitle, { color: colors.mute }]}>Theme (4 choices)</Text>
