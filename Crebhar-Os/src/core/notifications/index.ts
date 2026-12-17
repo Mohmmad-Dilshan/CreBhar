@@ -13,6 +13,7 @@ export {
   openSystemAlarmSettings,
   requestNotificationPermission,
   rescheduleAllTaskAlarms,
+  scheduleDocumentExpiryAlerts,
   scheduleTaskAlarm,
   scheduleTestAlarmNotification,
 } from './scheduler';

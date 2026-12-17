@@ -266,3 +266,56 @@ export async function openSystemAlarmSettings(): Promise<void> {
     // Ignore on platforms that block settings intent
   }
 }
+
+/**
+ * Schedules 60 / 30 / 7 day local expiry notifications for a Vault document.
+ * Privacy rule: only document title and days remaining are included (never ID numbers).
+ */
+export async function scheduleDocumentExpiryAlerts(params: {
+  docId: number;
+  title: string;
+  expiryDate: string | null;
+  nowMs?: number;
+}): Promise<string[]> {
+  if (Platform.OS === 'web' || !params.expiryDate) return [];
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(params.expiryDate.trim());
+  if (!match) return [];
+
+  const expYear = Number(match[1]);
+  const expMonth = Number(match[2]) - 1;
+  const expDay = Number(match[3]);
+  const nowMs = params.nowMs ?? Date.now();
+  const thresholds = [60, 30, 7] as const;
+  const ids: string[] = [];
+
+  await initializeNotifications();
+
+  for (const daysBefore of thresholds) {
+    const triggerDate = new Date(expYear, expMonth, expDay - daysBefore, 9, 0, 0, 0);
+    if (triggerDate.getTime() <= nowMs + 1500) continue;
+
+    try {
+      const id = await scheduleNotificationAsync({
+        content: {
+          title: `${params.title} expire hone wala hai`,
+          body: `${daysBefore} din me expiry (${params.expiryDate}). Samay pe renew kar lo.`,
+          sound: 'default',
+          priority: AndroidNotificationPriority.HIGH,
+          data: { docId: params.docId },
+        },
+        trigger: {
+          type: SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
+          channelId: CHANNEL_REMINDERS,
+          delivery: 'bestEffort',
+        },
+      });
+      ids.push(id);
+    } catch {
+      // Best-effort scheduling
+    }
+  }
+
+  return ids;
+}

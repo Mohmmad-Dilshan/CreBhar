@@ -7,6 +7,7 @@ import {
   Shield,
   Sparkles,
   Target,
+  User,
   Wallet,
 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
@@ -17,30 +18,41 @@ import { ThemeButton } from '@/components/ThemeButton';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 
+type LiveRoute = '/settings' | '/profile' | '/vault';
+
 interface HubTile {
   id: string;
   title: string;
   subtitle: string;
   badge: string;
-  active?: boolean;
+  route?: LiveRoute;
   renderIcon: (color: string) => ReactNode;
 }
 
 const TILES: HubTile[] = [
   {
-    id: 'settings',
-    title: 'Settings',
-    subtitle: 'Theme, security status',
-    badge: 'Live in v0.1',
-    active: true,
-    renderIcon: (c) => <Settings size={20} color={c} />,
-  },
-  {
     id: 'vault',
     title: 'Document Vault',
-    subtitle: 'Docs, biometric lock, PDF',
-    badge: 'v0.5',
+    subtitle: 'Docs, biometric lock, timeline',
+    badge: 'Live in v0.5',
+    route: '/vault',
     renderIcon: (c) => <Shield size={20} color={c} />,
+  },
+  {
+    id: 'profile',
+    title: 'Profile',
+    subtitle: 'Photo, info, quick share',
+    badge: 'Live in v0.5',
+    route: '/profile',
+    renderIcon: (c) => <User size={20} color={c} />,
+  },
+  {
+    id: 'settings',
+    title: 'Settings',
+    subtitle: 'Theme, alarm, security',
+    badge: 'Live',
+    route: '/settings',
+    renderIcon: (c) => <Settings size={20} color={c} />,
   },
   {
     id: 'money',
@@ -101,54 +113,57 @@ export default function MoreScreen() {
       </View>
 
       <View style={styles.grid}>
-        {TILES.map((tile) => (
-          <Pressable
-            key={tile.id}
-            disabled={!tile.active}
-            onPress={() => {
-              if (!tile.active) return;
-              void triggerLightHaptic();
-              router.push('/settings');
-            }}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.tile,
-              {
-                backgroundColor: colors.card,
-                borderColor: tile.active ? colors.accent : colors.line,
-                opacity: tile.active ? (pressed ? 0.8 : 1) : 0.72,
-              },
-            ]}
-          >
-            <View style={styles.tileTop}>
-              <View
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: tile.active ? colors.accentTint : colors.bg },
-                ]}
-              >
-                {tile.renderIcon(tile.active ? colors.accent : colors.mute)}
-              </View>
-              <View
-                style={[
-                  styles.badge,
-                  { backgroundColor: tile.active ? colors.accentTint : colors.bg },
-                ]}
-              >
-                <Text
-                  style={[styles.badgeText, { color: tile.active ? colors.accent : colors.mute }]}
+        {TILES.map((tile) => {
+          const isActive = Boolean(tile.route);
+          return (
+            <Pressable
+              key={tile.id}
+              disabled={!tile.route}
+              onPress={() => {
+                if (!tile.route) return;
+                void triggerLightHaptic();
+                router.push(tile.route);
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.tile,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: isActive ? colors.accent : colors.line,
+                  opacity: isActive ? (pressed ? 0.8 : 1) : 0.72,
+                },
+              ]}
+            >
+              <View style={styles.tileTop}>
+                <View
+                  style={[
+                    styles.iconCircle,
+                    { backgroundColor: isActive ? colors.accentTint : colors.bg },
+                  ]}
                 >
-                  {tile.badge}
-                </Text>
+                  {tile.renderIcon(isActive ? colors.accent : colors.mute)}
+                </View>
+                <View
+                  style={[
+                    styles.badge,
+                    { backgroundColor: isActive ? colors.accentTint : colors.bg },
+                  ]}
+                >
+                  <Text
+                    style={[styles.badgeText, { color: isActive ? colors.accent : colors.mute }]}
+                  >
+                    {tile.badge}
+                  </Text>
+                </View>
               </View>
-            </View>
 
-            <View>
-              <Text style={[styles.tileTitle, { color: colors.ink }]}>{tile.title}</Text>
-              <Text style={[styles.tileSub, { color: colors.mute }]}>{tile.subtitle}</Text>
-            </View>
-          </Pressable>
-        ))}
+              <View>
+                <Text style={[styles.tileTitle, { color: colors.ink }]}>{tile.title}</Text>
+                <Text style={[styles.tileSub, { color: colors.mute }]}>{tile.subtitle}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
     </ScreenContainer>
   );

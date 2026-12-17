@@ -83,6 +83,18 @@ function RootNavigator() {
             animation: 'slide_from_right',
           }}
         />
+        <Stack.Screen
+          name="profile/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="vault/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
       <AddTaskSheet />
       <AlarmGuideModal />

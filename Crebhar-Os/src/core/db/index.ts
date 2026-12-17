@@ -1,4 +1,22 @@
 export { getDb, getSqliteClient } from './client';
 export type { CrebharDatabase } from './client';
-export { settings, tasks } from './schema';
-export type { NewTaskRowRecord, TaskRowRecord } from './schema';
+export {
+  docFiles,
+  docFolders,
+  documents,
+  education,
+  profile,
+  profileFields,
+  settings,
+  tasks,
+} from './schema';
+export type {
+  DocFileRowRecord,
+  DocFolderRowRecord,
+  DocumentRowRecord,
+  EducationRowRecord,
+  NewTaskRowRecord,
+  ProfileFieldRowRecord,
+  ProfileRowRecord,
+  TaskRowRecord,
+} from './schema';
