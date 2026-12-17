@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.4 — Smart Daily Flow (code & checks ready; moving to v0.5 Document Vault)
+**Current version:** v0.5 — Profile & Document Vault (code & checks ready; moving to v0.6 Print + Backup)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -45,13 +45,13 @@ Test: Phone locked + silent mode par bhi real device pe alarm baje (verify on fi
 ## Part B — Profile & Document Vault
 
 ### v0.5 — Profile & Document Vault
-- [ ] Profile screen + photo + flexible key/value fields
-- [ ] Default folders (`Education`, `Identity`, `Work`, `Finance`, `Travel`, `Medical`, `Projects`, `Others`) + subfolders
-- [ ] Add document (camera scan/gallery/PDF), multi-page order, metadata, expiry date (`last 4` only for IDs)
-- [ ] Education timeline (`10th`, `12th`, `Graduation/Degree`) linked to docs
-- [ ] App lock (`expo-local-authentication` biometric/PIN + 1-min timeout) + `FLAG_SECURE` on vault screens
-- [ ] Unified metadata search + "Expiring soon" (`60/30/7` days alerts)
-Test: App kill/restart ke baad docs surakshit; lock bina unlock ke na khule; screenshot blocked ho.
+- [x] Profile screen + photo + flexible key/value fields (`isForbiddenSecretKey` enforced) + Quick Share
+- [x] Default folders (`Education`, `Identity`, `Work`, `Finance`, `Travel`, `Medical`, `Projects`, `Others`) + subfolders
+- [x] Add document (camera scan/gallery/PDF), multi-page order (`↑/↓`), metadata, expiry date (`last 4` only for IDs)
+- [x] Education timeline (`10th`, `12th`, `Graduation/Degree`) linked to Vault docs
+- [x] App lock (`expo-local-authentication` biometric/PIN + 1-min timeout) + `FLAG_SECURE` (`usePreventScreenCapture`)
+- [x] Unified metadata search + "Expiring soon" (`60/30/7` days alerts)
+Test: App kill/restart ke baad docs surakshit; lock bina unlock ke na khule; screenshot blocked ho (verify on final phone build).
 
 ### v0.6 — Print, PDF & Encrypted Backup
 - [ ] Single/bundle doc -> PDF + direct print (`expo-print`)
