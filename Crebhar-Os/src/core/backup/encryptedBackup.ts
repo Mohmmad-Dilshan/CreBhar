@@ -4,23 +4,53 @@ import JSZip from 'jszip';
 import { Platform } from 'react-native';
 
 import {
+  accounts,
+  bills,
+  budgets,
+  categories,
+  checklistItems,
+  checklists,
   docFiles,
   docFolders,
   documents,
   education,
   getDb,
+  goals,
+  ideas,
+  importantDays,
+  loans,
+  milestones,
+  monthlyReviews,
+  notes,
   profile,
   profileFields,
   settings,
   tasks,
+  transactions,
+  workspaces,
+  type AccountRowRecord,
+  type BillRowRecord,
+  type BudgetRowRecord,
+  type CategoryRowRecord,
+  type ChecklistItemRowRecord,
+  type ChecklistRowRecord,
   type CrebharDatabase,
   type DocFileRowRecord,
   type DocFolderRowRecord,
   type DocumentRowRecord,
   type EducationRowRecord,
+  type GoalRowRecord,
+  type IdeaRowRecord,
+  type ImportantDayRowRecord,
+  type LoanRowRecord,
+  type MilestoneRowRecord,
+  type MonthlyReviewRowRecord,
+  type NoteRowRecord,
   type ProfileFieldRowRecord,
   type ProfileRowRecord,
   type TaskRowRecord,
+  type TransactionRowRecord,
+  type WorkspaceRowRecord,
 } from '@/core/db';
 import { schedule30DayBackupReminder } from '@/core/notifications';
 import { clearAllPrivateVaultFiles } from '@/core/security';
@@ -33,7 +63,7 @@ export const BACKUP_FORMAT_ID = 'crebhar-backup-v1';
 export const BACKUP_REMINDER_DAYS = 30;
 
 export interface CrebharBackupSnapshot {
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
   tables: {
     tasks: TaskRowRecord[];
@@ -44,6 +74,21 @@ export interface CrebharBackupSnapshot {
     documents: DocumentRowRecord[];
     docFiles: DocFileRowRecord[];
     education: EducationRowRecord[];
+    workspaces?: WorkspaceRowRecord[];
+    accounts?: AccountRowRecord[];
+    categories?: CategoryRowRecord[];
+    transactions?: TransactionRowRecord[];
+    budgets?: BudgetRowRecord[];
+    bills?: BillRowRecord[];
+    loans?: LoanRowRecord[];
+    importantDays?: ImportantDayRowRecord[];
+    monthlyReviews?: MonthlyReviewRowRecord[];
+    goals?: GoalRowRecord[];
+    milestones?: MilestoneRowRecord[];
+    ideas?: IdeaRowRecord[];
+    notes?: NoteRowRecord[];
+    checklists?: ChecklistRowRecord[];
+    checklistItems?: ChecklistItemRowRecord[];
   };
 }
 
@@ -100,20 +145,58 @@ export async function collectBackupSnapshot(
   database?: CrebharDatabase
 ): Promise<CrebharBackupSnapshot> {
   const db = database ?? (await getDb());
-  const [taskRows, settingRows, profileRows, fieldRows, folderRows, docRows, fileRows, eduRows] =
-    await Promise.all([
-      db.select().from(tasks),
-      db.select().from(settings),
-      db.select().from(profile),
-      db.select().from(profileFields),
-      db.select().from(docFolders),
-      db.select().from(documents),
-      db.select().from(docFiles),
-      db.select().from(education),
-    ]);
+  const [
+    taskRows,
+    settingRows,
+    profileRows,
+    fieldRows,
+    folderRows,
+    docRows,
+    fileRows,
+    eduRows,
+    workspaceRows,
+    accountRows,
+    categoryRows,
+    txRows,
+    budgetRows,
+    billRows,
+    loanRows,
+    impDayRows,
+    reviewRows,
+    goalRows,
+    milestoneRows,
+    ideaRows,
+    noteRows,
+    checklistRows,
+    checklistItemRows,
+  ] = await Promise.all([
+    db.select().from(tasks),
+    db.select().from(settings),
+    db.select().from(profile),
+    db.select().from(profileFields),
+    db.select().from(docFolders),
+    db.select().from(documents),
+    db.select().from(docFiles),
+    db.select().from(education),
+    db.select().from(workspaces),
+    db.select().from(accounts),
+    db.select().from(categories),
+    db.select().from(transactions),
+    db.select().from(budgets),
+    db.select().from(bills),
+    db.select().from(loans),
+    db.select().from(importantDays),
+    db.select().from(monthlyReviews),
+    db.select().from(goals),
+    db.select().from(milestones),
+    db.select().from(ideas),
+    db.select().from(notes),
+    db.select().from(checklists),
+    db.select().from(checklistItems),
+  ]);
 
   return {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     tables: {
       tasks: taskRows,
@@ -124,6 +207,21 @@ export async function collectBackupSnapshot(
       documents: docRows,
       docFiles: fileRows,
       education: eduRows,
+      workspaces: workspaceRows,
+      accounts: accountRows,
+      categories: categoryRows,
+      transactions: txRows,
+      budgets: budgetRows,
+      bills: billRows,
+      loans: loanRows,
+      importantDays: impDayRows,
+      monthlyReviews: reviewRows,
+      goals: goalRows,
+      milestones: milestoneRows,
+      ideas: ideaRows,
+      notes: noteRows,
+      checklists: checklistRows,
+      checklistItems: checklistItemRows,
     },
   };
 }
@@ -243,6 +341,21 @@ export async function applySnapshotToDatabase(
   const t = snapshot.tables;
 
   await db.transaction(async (tx) => {
+    await tx.delete(checklistItems);
+    await tx.delete(checklists);
+    await tx.delete(notes);
+    await tx.delete(ideas);
+    await tx.delete(milestones);
+    await tx.delete(goals);
+    await tx.delete(monthlyReviews);
+    await tx.delete(importantDays);
+    await tx.delete(loans);
+    await tx.delete(bills);
+    await tx.delete(budgets);
+    await tx.delete(transactions);
+    await tx.delete(categories);
+    await tx.delete(accounts);
+    await tx.delete(workspaces);
     await tx.delete(education);
     await tx.delete(docFiles);
     await tx.delete(documents);
@@ -252,7 +365,14 @@ export async function applySnapshotToDatabase(
     await tx.delete(settings);
     await tx.delete(tasks);
 
-    if (t.tasks.length > 0) await tx.insert(tasks).values(t.tasks);
+    if (t.tasks.length > 0) {
+      await tx.insert(tasks).values(
+        t.tasks.map((tk) => ({
+          ...tk,
+          goalId: tk.goalId ?? null,
+        }))
+      );
+    }
     if (t.settings.length > 0) await tx.insert(settings).values(t.settings);
     if (t.profile.length > 0) {
       const mappedProfiles = t.profile.map((p) => ({
@@ -272,6 +392,21 @@ export async function applySnapshotToDatabase(
       await tx.insert(docFiles).values(mappedFiles);
     }
     if (t.education.length > 0) await tx.insert(education).values(t.education);
+    if (t.workspaces?.length) await tx.insert(workspaces).values(t.workspaces);
+    if (t.accounts?.length) await tx.insert(accounts).values(t.accounts);
+    if (t.categories?.length) await tx.insert(categories).values(t.categories);
+    if (t.transactions?.length) await tx.insert(transactions).values(t.transactions);
+    if (t.budgets?.length) await tx.insert(budgets).values(t.budgets);
+    if (t.bills?.length) await tx.insert(bills).values(t.bills);
+    if (t.loans?.length) await tx.insert(loans).values(t.loans);
+    if (t.importantDays?.length) await tx.insert(importantDays).values(t.importantDays);
+    if (t.monthlyReviews?.length) await tx.insert(monthlyReviews).values(t.monthlyReviews);
+    if (t.goals?.length) await tx.insert(goals).values(t.goals);
+    if (t.milestones?.length) await tx.insert(milestones).values(t.milestones);
+    if (t.ideas?.length) await tx.insert(ideas).values(t.ideas);
+    if (t.notes?.length) await tx.insert(notes).values(t.notes);
+    if (t.checklists?.length) await tx.insert(checklists).values(t.checklists);
+    if (t.checklistItems?.length) await tx.insert(checklistItems).values(t.checklistItems);
   });
 }
 

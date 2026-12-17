@@ -13,6 +13,7 @@ import { AlarmGuideModal } from '@/components/AlarmGuideModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
+import { useModuleTogglesStore } from '@/core/storage/moduleToggles';
 import { ThemeProvider, useTheme } from '@/core/theme';
 import { useChecklistsStore } from '@/features/checklists';
 import { useGoalsStore } from '@/features/goals';
@@ -36,6 +37,7 @@ function RootNavigator() {
   const hydrateIdeas = useIdeasStore((s) => s.hydrate);
   const hydrateNotes = useNotesStore((s) => s.hydrate);
   const hydrateChecklists = useChecklistsStore((s) => s.hydrate);
+  const hydrateToggles = useModuleTogglesStore((s) => s.hydrate);
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
   const initReminders = useRemindersStore((s) => s.initialize);
@@ -69,6 +71,7 @@ function RootNavigator() {
     void hydrateIdeas();
     void hydrateNotes();
     void hydrateChecklists();
+    void hydrateToggles();
   }, [
     hydrateChecklists,
     hydrateGoals,
@@ -77,6 +80,7 @@ function RootNavigator() {
     hydrateNotes,
     hydratePlanner,
     hydrateTasks,
+    hydrateToggles,
     hydrateWorkspaces,
     initReminders,
   ]);
@@ -158,6 +162,12 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="checklists/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="dashboard/index"
           options={{
             animation: 'slide_from_right',
           }}

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Crebhar",
     "slug": "crebhar-os",
-    "version": "0.9.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "crebhar",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.crebhar.os",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#5B4BFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -6,6 +6,7 @@ import {
   AlarmClock,
   BatteryCharging,
   BellRing,
+  BookOpen,
   Check,
   ChevronLeft,
   Download,
@@ -13,11 +14,12 @@ import {
   Lock,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { BrandLogo } from '@/components/BrandLogo';
 import { ScreenContainer } from '@/components/ScreenContainer';
@@ -28,13 +30,26 @@ import {
   isBackupOverdue,
   restoreEncryptedBackupFromFile,
 } from '@/core/backup';
+import {
+  ERASE_CONFIRMATION_PHRASE,
+  eraseAllCrebharData,
+  isValidEraseConfirmation,
+} from '@/core/security/eraseAllData';
+import { OPTIONAL_MODULE_META, useModuleTogglesStore } from '@/core/storage/moduleToggles';
 import { loadLastBackupAt } from '@/core/storage/preferences';
 import { radius, spacing, THEME_LABELS, THEME_MODES, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { useChecklistsStore } from '@/features/checklists';
+import { useGoalsStore } from '@/features/goals';
+import { useIdeasStore } from '@/features/ideas';
+import { useMoneyStore } from '@/features/money';
+import { useNotesStore } from '@/features/notes';
+import { usePlannerStore } from '@/features/planner';
 import { useProfileStore } from '@/features/profile';
 import { useRemindersStore } from '@/features/reminders';
 import { useTasksStore } from '@/features/tasks';
 import { useVaultStore } from '@/features/vault';
+import { useWorkspacesStore } from '@/features/workspaces';
 
 export default function SettingsScreen() {
   const { mode, colors, setMode } = useTheme();
@@ -49,6 +64,16 @@ export default function SettingsScreen() {
   const showToast = useTasksStore((s) => s.showToast);
   const hydrateProfile = useProfileStore((s) => s.hydrate);
   const hydrateVault = useVaultStore((s) => s.hydrate);
+  const hydrateWorkspaces = useWorkspacesStore((s) => s.hydrate);
+  const hydrateMoney = useMoneyStore((s) => s.hydrate);
+  const hydratePlanner = usePlannerStore((s) => s.hydrate);
+  const hydrateGoals = useGoalsStore((s) => s.hydrate);
+  const hydrateIdeas = useIdeasStore((s) => s.hydrate);
+  const hydrateNotes = useNotesStore((s) => s.hydrate);
+  const hydrateChecklists = useChecklistsStore((s) => s.hydrate);
+  const moduleToggles = useModuleTogglesStore((s) => s.toggles);
+  const setModuleEnabled = useModuleTogglesStore((s) => s.setModuleEnabled);
+  const resetModuleToggles = useModuleTogglesStore((s) => s.resetAll);
 
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
   const [backupModalMode, setBackupModalMode] = useState<'export' | 'restore' | null>(null);
@@ -57,6 +82,25 @@ export default function SettingsScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreGuideOpen, setRestoreGuideOpen] = useState(false);
+  const [eraseModalOpen, setEraseModalOpen] = useState(false);
+  const [erasePhrase, setErasePhrase] = useState('');
+  const [eraseBusy, setEraseBusy] = useState(false);
+
+  const rehydrateAllStores = async () => {
+    await Promise.all([
+      hydrateTasks(),
+      hydrateProfile(),
+      hydrateVault(),
+      hydrateWorkspaces(),
+      hydrateMoney(),
+      hydratePlanner(),
+      hydrateGoals(),
+      hydrateIdeas(),
+      hydrateNotes(),
+      hydrateChecklists(),
+    ]);
+  };
 
   useEffect(() => {
     void loadLastBackupAt().then(setLastBackupAt);
@@ -130,7 +174,7 @@ export default function SettingsScreen() {
       setBackupBusy(true);
       try {
         const res = await restoreEncryptedBackupFromFile(pickedRestoreUri, password);
-        await Promise.all([hydrateTasks(), hydrateProfile(), hydrateVault()]);
+        await rehydrateAllStores();
         void triggerLightHaptic();
         closeBackupModal();
         showToast(`Restore done: ${res.tasksCount} tasks, ${res.docsCount} docs`);
@@ -240,6 +284,49 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </Pressable>
+
+        <Pressable
+          onPress={() => setRestoreGuideOpen(true)}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <BookOpen size={18} color={colors.accent} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Step-by-Step Restore Guide</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Naye phone par safely transfer aur restore karne ke steps
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+
+      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Life OS Modules</Text>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
+        {OPTIONAL_MODULE_META.map((mod, idx) => (
+          <View
+            key={mod.id}
+            style={[
+              styles.themeRow,
+              idx > 0
+                ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }
+                : null,
+            ]}
+          >
+            <View style={styles.themeText}>
+              <Text style={[styles.rowTitle, { color: colors.ink }]}>{mod.label}</Text>
+              <Text style={[styles.rowSub, { color: colors.mute }]}>{mod.description}</Text>
+            </View>
+            <Switch
+              value={moduleToggles[mod.id]}
+              onValueChange={(val) => {
+                void triggerSelectionHaptic();
+                void setModuleEnabled(mod.id, val);
+              }}
+            />
+          </View>
+        ))}
       </View>
 
       <Text style={[styles.sectionTitle, { color: colors.mute }]}>Reminders &amp; Alarm</Text>
@@ -370,7 +457,132 @@ export default function SettingsScreen() {
             Biometric Vault Lock + FLAG_SECURE (Live)
           </Text>
         </View>
+        <Pressable
+          onPress={() => {
+            Alert.alert(
+              'Step 1 of 2: Erase All Data?',
+              'Saare tasks, money entries, goals, notes, vault documents aur PIN permanently delete ho jayenge. Pehle backup le liya hai na?',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Continue to Step 2',
+                  style: 'destructive',
+                  onPress: () => {
+                    setErasePhrase('');
+                    setEraseModalOpen(true);
+                  },
+                },
+              ]
+            );
+          }}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <Trash2 size={18} color={colors.bad} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.bad }]}>Erase All Local Data</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Double-confirm wipe: SQLite + private files + PIN + alarms
+            </Text>
+          </View>
+        </Pressable>
       </View>
+
+      {/* Restore Guide Modal */}
+      <Modal
+        visible={restoreGuideOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRestoreGuideOpen(false)}
+      >
+        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
+          <View
+            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Restore Guide</Text>
+              <Pressable onPress={() => setRestoreGuideOpen(false)}>
+                <X size={20} color={colors.ink} />
+              </Pressable>
+            </View>
+            <Text style={[styles.rowSub, { color: colors.ink, lineHeight: 20 }]}>
+              1. Purane phone me Settings {'→'} Encrypted Backup Export dabake strong password set
+              karo aur .zip save karo.{'\n'}
+              2. Naye phone par Crebhar APK install karke Settings {'→'} Restore from Encrypted ZIP
+              chuno.{'\n'}
+              3. Backup .zip select karke wahi password daalo.{'\n'}
+              4. Restore hote hi Vault documents, Money accounts aur Tasks dobara dikh jayenge —
+              phir Sab Alarms Reschedule Karo dabao!
+            </Text>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Step 2 Erase Confirmation Modal */}
+      <Modal
+        visible={eraseModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEraseModalOpen(false)}
+      >
+        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
+          <View
+            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.bad }]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.bad }]}>
+                Step 2: Type {ERASE_CONFIRMATION_PHRASE}
+              </Text>
+              <Pressable onPress={() => setEraseModalOpen(false)}>
+                <X size={20} color={colors.ink} />
+              </Pressable>
+            </View>
+            <Text style={[styles.rowSub, { color: colors.mute, marginBottom: spacing.sm }]}>
+              Confirm karne ke liye niche exact &quot;{ERASE_CONFIRMATION_PHRASE}&quot; type karo:
+            </Text>
+            <TextInput
+              value={erasePhrase}
+              onChangeText={setErasePhrase}
+              autoCapitalize="characters"
+              placeholder={ERASE_CONFIRMATION_PHRASE}
+              placeholderTextColor={colors.mute}
+              style={[
+                styles.input,
+                { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
+              ]}
+            />
+            <Pressable
+              disabled={eraseBusy || !isValidEraseConfirmation(erasePhrase)}
+              onPress={() => {
+                setEraseBusy(true);
+                void eraseAllCrebharData()
+                  .then(async () => {
+                    await resetModuleToggles();
+                    await rehydrateAllStores();
+                    setLastBackupAt(null);
+                    setEraseModalOpen(false);
+                    showToast('Sab local data erase ho gaya');
+                  })
+                  .finally(() => setEraseBusy(false));
+              }}
+              style={[
+                styles.primaryBtn,
+                {
+                  backgroundColor: colors.bad,
+                  borderRadius: radius.row,
+                  opacity: isValidEraseConfirmation(erasePhrase) && !eraseBusy ? 1 : 0.45,
+                },
+              ]}
+            >
+              <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>
+                {eraseBusy ? 'Erasing...' : 'Permanently Erase Everything'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={backupModalMode !== null}

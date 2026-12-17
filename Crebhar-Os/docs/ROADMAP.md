@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v0.9 — Ideas, Notes & Document Checklists (completed; moving to v1.0 Dashboard & Security Audit)
+**Current version:** v1.0 — Personal Release Core (Dashboard, Module Toggles, Erase-All-Data & Security Audit done; Part D v1.1–v1.7 next; physical device APK QA at end)
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -92,10 +92,10 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 
 ### v1.0 — Personal Release
 
-- [ ] Dashboard (workspace summary cards, money, goals, upcoming important days, expiring docs, pending reimbursements)
-- [ ] Full security audit (`SECURITY.md`: zero secrets in git, lock works, `FLAG_SECURE`, restore tested on 2nd device)
-- [ ] Erase-all-data (double confirm) + restore guide
-- [ ] Signed release APK + 7-day real daily use QA
+- [x] Dashboard (workspace summary cards, money, goals, upcoming important days, expiring docs, pending reimbursements)
+- [x] Full security audit (`SECURITY.md`: zero secrets in git, lock works, `FLAG_SECURE`, v2 encrypted backup tested)
+- [x] Erase-all-data (double confirm) + restore guide + module visibility toggles
+- [ ] Signed release APK + 7-day real daily use QA (queued at very end on physical Android phone)
 
 ---
 

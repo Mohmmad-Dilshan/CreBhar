@@ -4,6 +4,7 @@ import {
   Briefcase,
   ClipboardCheck,
   FileText,
+  LayoutDashboard,
   Lightbulb,
   Plane,
   Settings,
@@ -18,14 +19,24 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ThemeButton } from '@/components/ThemeButton';
+import { useModuleTogglesStore, type OptionalModuleId } from '@/core/storage/moduleToggles';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 
 type LiveRoute =
-  '/settings' | '/profile' | '/vault' | '/money' | '/goals' | '/ideas' | '/notes' | '/checklists';
+  | '/dashboard'
+  | '/settings'
+  | '/profile'
+  | '/vault'
+  | '/money'
+  | '/goals'
+  | '/ideas'
+  | '/notes'
+  | '/checklists';
 
 interface HubTile {
   id: string;
+  toggleKey?: OptionalModuleId;
   title: string;
   subtitle: string;
   badge: string;
@@ -34,6 +45,14 @@ interface HubTile {
 }
 
 const TILES: HubTile[] = [
+  {
+    id: 'dashboard',
+    title: 'Dashboard',
+    subtitle: 'Workspace overview & alerts',
+    badge: 'Live in v1.0',
+    route: '/dashboard',
+    renderIcon: (c) => <LayoutDashboard size={20} color={c} />,
+  },
   {
     id: 'vault',
     title: 'Document Vault',
@@ -60,6 +79,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'money',
+    toggleKey: 'money',
     title: 'Money',
     subtitle: 'Workspaces, ledger, bills',
     badge: 'Live in v0.7',
@@ -68,6 +88,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'goals',
+    toggleKey: 'goals',
     title: 'Goals & Milestones',
     subtitle: 'Targets, milestones, tasks',
     badge: 'Live in v0.8',
@@ -76,6 +97,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'ideas',
+    toggleKey: 'ideas',
     title: 'Idea Bank',
     subtitle: 'Score formula, convert',
     badge: 'Live in v0.9',
@@ -84,6 +106,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'notes',
+    toggleKey: 'notes',
     title: 'Notes Vault',
     subtitle: 'Folders, tags, private lock',
     badge: 'Live in v0.9',
@@ -92,6 +115,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'checklists',
+    toggleKey: 'checklists',
     title: 'Doc Checklists',
     subtitle: 'Job, KYC, Travel, Print',
     badge: 'Live in v0.9',
@@ -100,6 +124,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'study',
+    toggleKey: 'study',
     title: 'Study & Career',
     subtitle: 'Subjects, exams, certs',
     badge: 'v1.3',
@@ -107,6 +132,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'work',
+    toggleKey: 'work',
     title: 'Work & Projects',
     subtitle: 'Board, time tracker',
     badge: 'v1.4',
@@ -114,6 +140,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'travel',
+    toggleKey: 'travel',
     title: 'Travel',
     subtitle: 'Trips, packing, tickets',
     badge: 'v1.5',
@@ -121,6 +148,7 @@ const TILES: HubTile[] = [
   },
   {
     id: 'agent',
+    toggleKey: 'agent',
     title: 'Personal Agent',
     subtitle: 'Offline Hinglish commands',
     badge: 'v2.0',
@@ -131,6 +159,8 @@ const TILES: HubTile[] = [
 export default function MoreScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const toggles = useModuleTogglesStore((s) => s.toggles);
+  const visibleTiles = TILES.filter((t) => !t.toggleKey || toggles[t.toggleKey]);
 
   return (
     <ScreenContainer>
@@ -143,7 +173,7 @@ export default function MoreScreen() {
       </View>
 
       <View style={styles.grid}>
-        {TILES.map((tile) => {
+        {visibleTiles.map((tile) => {
           const isActive = Boolean(tile.route);
           return (
             <Pressable

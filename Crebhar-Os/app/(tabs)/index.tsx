@@ -1,7 +1,9 @@
+import { useRouter } from 'expo-router';
 import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  LayoutDashboard,
   Moon,
   Plus,
   Sun,
@@ -32,6 +34,7 @@ function RoutineBlockIcon({ groupKey, color }: { groupKey: TodayRoutineGroupKey;
 
 export default function TodayScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const tasks = useTasksStore((s) => s.tasks);
   const hydrated = useTasksStore((s) => s.hydrated);
   const error = useTasksStore((s) => s.error);
@@ -83,6 +86,16 @@ export default function TodayScreen() {
         </View>
 
         <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => {
+              void triggerLightHaptic();
+              router.push('/dashboard');
+            }}
+            accessibilityLabel="Dashboard"
+            style={[styles.dashBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+          >
+            <LayoutDashboard size={18} color={colors.accent} />
+          </Pressable>
           <ThemeButton />
           <ProgressRing progress={todayProgress} />
         </View>
@@ -228,7 +241,15 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
+  },
+  dashBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorBanner: {
     borderRadius: radius.sm,
