@@ -2,7 +2,7 @@
   "expo": {
     "name": "Crebhar",
     "slug": "crebhar-os",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "crebhar",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.crebhar.os",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#5B4BFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -24,7 +24,9 @@
         "POST_NOTIFICATIONS",
         "SCHEDULE_EXACT_ALARM",
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "USE_BIOMETRIC",
+        "CAMERA"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -51,6 +53,20 @@
           "color": "#5B4BFF",
           "defaultChannel": "crebhar-reminders",
           "enableRemoteNotifications": false
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Crebhar Document Vault ke liye document scan karne ke liye camera permission chahiye.",
+          "photosPermission": "Crebhar Vault me documents aur profile photo save karne ke liye photos permission chahiye."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Crebhar Document Vault unlock karne ke liye Face ID / Biometric permission chahiye."
         }
       ]
     ],
