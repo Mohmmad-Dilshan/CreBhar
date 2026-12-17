@@ -1,6 +1,6 @@
 {
   "name": "crebhar-os",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@gorhom/bottom-sheet": "^5.2.14",
@@ -15,6 +15,7 @@
     "expo-image": "~58.0.19",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.1",
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.19",

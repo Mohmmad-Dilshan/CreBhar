@@ -226,4 +226,14 @@ fs.writeFileSync(
   renderBrandIcon(64, { drawSquircle: true })
 );
 
+fs.writeFileSync(
+  path.join(OUT_DIR, 'notification-icon.png'),
+  renderBrandIcon(96, {
+    drawSquircle: false,
+    cColor: [255, 255, 255],
+    checkColor: [255, 255, 255],
+    markScale: 1.0,
+  })
+);
+
 console.log('Generated Crebhar PNG assets in', OUT_DIR);

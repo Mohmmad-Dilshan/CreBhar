@@ -7,6 +7,7 @@ module.exports = defineConfig([
     ignores: ['dist/*', '.expo/*', 'android/*', 'ios/*', 'coverage/*'],
   },
   {
+    files: ['**/*.ts', '**/*.tsx'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
     },
@@ -15,6 +16,7 @@ module.exports = defineConfig([
     files: ['scripts/**/*.mjs'],
     languageOptions: {
       globals: {
+        Buffer: 'readonly',
         console: 'readonly',
       },
     },
