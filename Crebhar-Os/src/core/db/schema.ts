@@ -277,6 +277,126 @@ export const checklistItems = sqliteTable('checklist_items', {
   sortOrder: integer('sort_order').notNull().default(0),
 });
 
+export const focusSessions = sqliteTable('focus_sessions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(1),
+  taskId: integer('task_id'),
+  subjectId: integer('subject_id'),
+  mode: text('mode').notNull().default('25'),
+  plannedMinutes: integer('planned_minutes').notNull().default(25),
+  actualMinutes: integer('actual_minutes').notNull().default(25),
+  startedAt: text('started_at').notNull(),
+  endedAt: text('ended_at').notNull(),
+  completed: integer('completed', { mode: 'boolean' }).notNull().default(true),
+  note: text('note'),
+});
+
+export const habits = sqliteTable('habits', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(1),
+  title: text('title').notNull(),
+  frequency: text('frequency').notNull().default('daily'), // daily | weekdays | weekly
+  reminderTime: text('reminder_time'),
+  color: text('color').notNull().default('#0D9488'),
+  archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
+export const habitLogs = sqliteTable('habit_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  habitId: integer('habit_id').notNull(),
+  date: text('date').notNull(), // YYYY-MM-DD
+  done: integer('done', { mode: 'boolean' }).notNull().default(true),
+});
+
+export const subjects = sqliteTable('subjects', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(1),
+  name: text('name').notNull(),
+  code: text('code'),
+  targetHours: integer('target_hours').notNull().default(20),
+  color: text('color').notNull().default('#2563EB'),
+  archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+});
+
+export const studySessions = sqliteTable('study_sessions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  subjectId: integer('subject_id').notNull(),
+  durationMinutes: integer('duration_minutes').notNull().default(30),
+  date: text('date').notNull(),
+  topic: text('topic'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const exams = sqliteTable('exams', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  subjectId: integer('subject_id'),
+  title: text('title').notNull(),
+  examDate: text('exam_date').notNull(),
+  syllabusNotes: text('syllabus_notes'),
+  scoreObtained: text('score_obtained'),
+  maxScore: text('max_score'),
+});
+
+export const certifications = sqliteTable('certifications', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  title: text('title').notNull(),
+  issuer: text('issuer').notNull(),
+  issuedOn: text('issued_on'),
+  expiryDate: text('expiry_date'),
+  documentId: integer('document_id'),
+});
+
+export const skills = sqliteTable('skills', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  level: text('level').notNull().default('intermediate'),
+  hoursLogged: integer('hours_logged').notNull().default(0),
+});
+
+export const applications = sqliteTable('applications', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  company: text('company').notNull(),
+  role: text('role').notNull(),
+  status: text('status').notNull().default('applied'), // applied | interview | offer | rejected
+  appliedOn: text('applied_on').notNull(),
+  nextFollowUp: text('next_follow_up'),
+  notes: text('notes'),
+});
+
+export const projects = sqliteTable('projects', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(2),
+  name: text('name').notNull(),
+  clientName: text('client_name'),
+  status: text('status').notNull().default('active'), // active | on_hold | done
+  deadline: text('deadline'),
+  billingNote: text('billing_note'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const timeEntries = sqliteTable('time_entries', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  projectId: integer('project_id').notNull(),
+  workspaceId: integer('workspace_id').notNull().default(2),
+  startedAt: text('started_at').notNull(),
+  endedAt: text('ended_at').notNull(),
+  durationMinutes: integer('duration_minutes').notNull().default(0),
+  note: text('note'),
+});
+
+export const workLogs = sqliteTable('work_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: integer('workspace_id').notNull().default(2),
+  projectId: integer('project_id'),
+  date: text('date').notNull(),
+  summary: text('summary').notNull(),
+  nextAction: text('next_action'),
+  invoiceDueDate: text('invoice_due_date'),
+  invoiceSettled: integer('invoice_settled', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
 export type TaskRowRecord = typeof tasks.$inferSelect;
 export type NewTaskRowRecord = typeof tasks.$inferInsert;
 export type ProfileRowRecord = typeof profile.$inferSelect;
@@ -300,3 +420,15 @@ export type IdeaRowRecord = typeof ideas.$inferSelect;
 export type NoteRowRecord = typeof notes.$inferSelect;
 export type ChecklistRowRecord = typeof checklists.$inferSelect;
 export type ChecklistItemRowRecord = typeof checklistItems.$inferSelect;
+export type FocusSessionRowRecord = typeof focusSessions.$inferSelect;
+export type HabitRowRecord = typeof habits.$inferSelect;
+export type HabitLogRowRecord = typeof habitLogs.$inferSelect;
+export type SubjectRowRecord = typeof subjects.$inferSelect;
+export type StudySessionRowRecord = typeof studySessions.$inferSelect;
+export type ExamRowRecord = typeof exams.$inferSelect;
+export type CertificationRowRecord = typeof certifications.$inferSelect;
+export type SkillRowRecord = typeof skills.$inferSelect;
+export type ApplicationRowRecord = typeof applications.$inferSelect;
+export type ProjectRowRecord = typeof projects.$inferSelect;
+export type TimeEntryRowRecord = typeof timeEntries.$inferSelect;
+export type WorkLogRowRecord = typeof workLogs.$inferSelect;

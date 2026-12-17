@@ -403,3 +403,33 @@ export async function cancelNotificationById(notifId: string | null): Promise<vo
     // Ignore stale notification ID
   }
 }
+
+export async function scheduleDailyNightReviewNotification(params: {
+  hour: number;
+  minute: number;
+}): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  await initializeNotifications();
+  const safeHour = Math.max(0, Math.min(23, Math.trunc(params.hour)));
+  const safeMin = Math.max(0, Math.min(59, Math.trunc(params.minute)));
+  try {
+    return await scheduleNotificationAsync({
+      content: {
+        title: 'Crebhar Raat ka Review',
+        body: 'Aaj ki habits check karo aur kal ke Top 3 kaam dekh lo!',
+        sound: 'default',
+        priority: AndroidNotificationPriority.HIGH,
+        data: { kind: 'night_review' },
+      },
+      trigger: {
+        type: SchedulableTriggerInputTypes.DAILY,
+        hour: safeHour,
+        minute: safeMin,
+        channelId: CHANNEL_REMINDERS,
+        delivery: 'bestEffort',
+      },
+    });
+  } catch {
+    return null;
+  }
+}

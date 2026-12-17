@@ -2,7 +2,7 @@
   "expo": {
     "name": "Crebhar",
     "slug": "crebhar-os",
-    "version": "1.0.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "crebhar",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.crebhar.os",
-      "versionCode": 10,
+      "versionCode": 14,
       "adaptiveIcon": {
         "backgroundColor": "#5B4BFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -26,7 +26,8 @@
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "USE_BIOMETRIC",
-        "CAMERA"
+        "CAMERA",
+        "RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -70,7 +71,13 @@
         }
       ],
       "expo-sharing",
-      "expo-speech-recognition"
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Crebhar voice commands aur bolke task/kharcha add karne ke liye mic permission chahiye.",
+          "speechRecognitionPermission": "Crebhar bolkar Hindi/English speech recognize karne ke liye permission chahiye."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

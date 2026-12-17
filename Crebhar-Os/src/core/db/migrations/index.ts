@@ -308,6 +308,136 @@ CREATE TABLE IF NOT EXISTS \`checklist_items\` (
 CREATE INDEX IF NOT EXISTS \`idx_checklist_items_cid\` ON \`checklist_items\` (\`checklist_id\`, \`sort_order\`);
 `;
 
+const m0005 = `
+CREATE TABLE IF NOT EXISTS \`focus_sessions\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 1 NOT NULL,
+	\`task_id\` integer,
+	\`subject_id\` integer,
+	\`mode\` text DEFAULT '25' NOT NULL,
+	\`planned_minutes\` integer DEFAULT 25 NOT NULL,
+	\`actual_minutes\` integer DEFAULT 25 NOT NULL,
+	\`started_at\` text NOT NULL,
+	\`ended_at\` text NOT NULL,
+	\`completed\` integer DEFAULT 1 NOT NULL,
+	\`note\` text
+);
+`;
+
+const m0006 = `
+CREATE TABLE IF NOT EXISTS \`habits\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 1 NOT NULL,
+	\`title\` text NOT NULL,
+	\`frequency\` text DEFAULT 'daily' NOT NULL,
+	\`reminder_time\` text,
+	\`color\` text DEFAULT '#0D9488' NOT NULL,
+	\`archived\` integer DEFAULT 0 NOT NULL,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`habit_logs\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`habit_id\` integer NOT NULL,
+	\`date\` text NOT NULL,
+	\`done\` integer DEFAULT 1 NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS \`idx_habit_logs_hd\` ON \`habit_logs\` (\`habit_id\`, \`date\`);
+`;
+
+const m0007 = `
+CREATE TABLE IF NOT EXISTS \`subjects\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 1 NOT NULL,
+	\`name\` text NOT NULL,
+	\`code\` text,
+	\`target_hours\` integer DEFAULT 20 NOT NULL,
+	\`color\` text DEFAULT '#2563EB' NOT NULL,
+	\`archived\` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`study_sessions\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`subject_id\` integer NOT NULL,
+	\`duration_minutes\` integer DEFAULT 30 NOT NULL,
+	\`date\` text NOT NULL,
+	\`topic\` text,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`exams\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`subject_id\` integer,
+	\`title\` text NOT NULL,
+	\`exam_date\` text NOT NULL,
+	\`syllabus_notes\` text,
+	\`score_obtained\` text,
+	\`max_score\` text
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`certifications\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`title\` text NOT NULL,
+	\`issuer\` text NOT NULL,
+	\`issued_on\` text,
+	\`expiry_date\` text,
+	\`document_id\` integer
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`skills\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`name\` text NOT NULL,
+	\`level\` text DEFAULT 'intermediate' NOT NULL,
+	\`hours_logged\` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`applications\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`company\` text NOT NULL,
+	\`role\` text NOT NULL,
+	\`status\` text DEFAULT 'applied' NOT NULL,
+	\`applied_on\` text NOT NULL,
+	\`next_follow_up\` text,
+	\`notes\` text
+);
+`;
+
+const m0008 = `
+CREATE TABLE IF NOT EXISTS \`projects\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 2 NOT NULL,
+	\`name\` text NOT NULL,
+	\`client_name\` text,
+	\`status\` text DEFAULT 'active' NOT NULL,
+	\`deadline\` text,
+	\`billing_note\` text,
+	\`created_at\` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`time_entries\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`project_id\` integer NOT NULL,
+	\`workspace_id\` integer DEFAULT 2 NOT NULL,
+	\`started_at\` text NOT NULL,
+	\`ended_at\` text NOT NULL,
+	\`duration_minutes\` integer DEFAULT 0 NOT NULL,
+	\`note\` text
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS \`work_logs\` (
+	\`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	\`workspace_id\` integer DEFAULT 2 NOT NULL,
+	\`project_id\` integer,
+	\`date\` text NOT NULL,
+	\`summary\` text NOT NULL,
+	\`next_action\` text,
+	\`invoice_due_date\` text,
+	\`invoice_settled\` integer DEFAULT 0 NOT NULL,
+	\`created_at\` text NOT NULL
+);
+`;
+
 export const migrations = {
   journal: {
     entries: [
@@ -341,6 +471,30 @@ export const migrations = {
         tag: '0004_v09_ideas_notes_checklists',
         breakpoints: true,
       },
+      {
+        idx: 5,
+        when: 1765976400000,
+        tag: '0005_v11_focus_sessions',
+        breakpoints: true,
+      },
+      {
+        idx: 6,
+        when: 1765980000000,
+        tag: '0006_v12_habits',
+        breakpoints: true,
+      },
+      {
+        idx: 7,
+        when: 1765983600000,
+        tag: '0007_v13_study_career',
+        breakpoints: true,
+      },
+      {
+        idx: 8,
+        when: 1765987200000,
+        tag: '0008_v14_work_projects',
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
@@ -349,5 +503,9 @@ export const migrations = {
     m0002,
     m0003,
     m0004,
+    m0005,
+    m0006,
+    m0007,
+    m0008,
   },
 };

@@ -16,13 +16,17 @@ import { ToastBanner } from '@/components/ToastBanner';
 import { useModuleTogglesStore } from '@/core/storage/moduleToggles';
 import { ThemeProvider, useTheme } from '@/core/theme';
 import { useChecklistsStore } from '@/features/checklists';
+import { useFocusStore } from '@/features/focus';
 import { useGoalsStore } from '@/features/goals';
+import { useHabitsStore } from '@/features/habits';
 import { useIdeasStore } from '@/features/ideas';
 import { useMoneyStore } from '@/features/money';
 import { useNotesStore } from '@/features/notes';
 import { usePlannerStore } from '@/features/planner';
 import { parseNotificationAction, useRemindersStore } from '@/features/reminders';
+import { useStudyStore } from '@/features/study';
 import { useTasksStore } from '@/features/tasks';
+import { useWorkStore } from '@/features/work';
 import { useWorkspacesStore } from '@/features/workspaces';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -38,6 +42,10 @@ function RootNavigator() {
   const hydrateNotes = useNotesStore((s) => s.hydrate);
   const hydrateChecklists = useChecklistsStore((s) => s.hydrate);
   const hydrateToggles = useModuleTogglesStore((s) => s.hydrate);
+  const hydrateFocus = useFocusStore((s) => s.hydrate);
+  const hydrateHabits = useHabitsStore((s) => s.hydrate);
+  const hydrateStudy = useStudyStore((s) => s.hydrate);
+  const hydrateWork = useWorkStore((s) => s.hydrate);
   const snoozeTask = useTasksStore((s) => s.snoozeTask);
   const toggleTaskDone = useTasksStore((s) => s.toggleTaskDone);
   const initReminders = useRemindersStore((s) => s.initialize);
@@ -72,15 +80,23 @@ function RootNavigator() {
     void hydrateNotes();
     void hydrateChecklists();
     void hydrateToggles();
+    void hydrateFocus();
+    void hydrateHabits();
+    void hydrateStudy();
+    void hydrateWork();
   }, [
     hydrateChecklists,
+    hydrateFocus,
     hydrateGoals,
+    hydrateHabits,
     hydrateIdeas,
     hydrateMoney,
     hydrateNotes,
     hydratePlanner,
+    hydrateStudy,
     hydrateTasks,
     hydrateToggles,
+    hydrateWork,
     hydrateWorkspaces,
     initReminders,
   ]);
@@ -168,6 +184,30 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="dashboard/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="habits/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="stats/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="study/index"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="work/index"
           options={{
             animation: 'slide_from_right',
           }}

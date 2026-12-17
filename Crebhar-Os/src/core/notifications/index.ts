@@ -15,6 +15,7 @@ export {
   requestNotificationPermission,
   rescheduleAllTaskAlarms,
   schedule30DayBackupReminder,
+  scheduleDailyNightReviewNotification,
   scheduleDocumentExpiryAlerts,
   scheduleOneShotReminderNotification,
   scheduleTaskAlarm,

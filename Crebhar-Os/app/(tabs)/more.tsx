@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
 import {
+  BarChart3,
   BookOpen,
   Briefcase,
   ClipboardCheck,
   FileText,
+  Flame,
   LayoutDashboard,
   Lightbulb,
   Plane,
@@ -32,7 +34,11 @@ type LiveRoute =
   | '/goals'
   | '/ideas'
   | '/notes'
-  | '/checklists';
+  | '/checklists'
+  | '/habits'
+  | '/stats'
+  | '/study'
+  | '/work';
 
 interface HubTile {
   id: string;
@@ -123,19 +129,39 @@ const TILES: HubTile[] = [
     renderIcon: (c) => <ClipboardCheck size={20} color={c} />,
   },
   {
+    id: 'habits',
+    toggleKey: 'habits',
+    title: 'Habits',
+    subtitle: 'Streaks, daily check-offs',
+    badge: 'Live in v1.2',
+    route: '/habits',
+    renderIcon: (c) => <Flame size={20} color={c} />,
+  },
+  {
+    id: 'stats',
+    toggleKey: 'habits',
+    title: 'Stats & Review',
+    subtitle: 'Weekly charts, night review',
+    badge: 'Live in v1.2',
+    route: '/stats',
+    renderIcon: (c) => <BarChart3 size={20} color={c} />,
+  },
+  {
     id: 'study',
     toggleKey: 'study',
     title: 'Study & Career',
     subtitle: 'Subjects, exams, certs',
-    badge: 'v1.3',
+    badge: 'Live in v1.3',
+    route: '/study',
     renderIcon: (c) => <BookOpen size={20} color={c} />,
   },
   {
     id: 'work',
     toggleKey: 'work',
     title: 'Work & Projects',
-    subtitle: 'Board, time tracker',
-    badge: 'v1.4',
+    subtitle: 'Kanban, timer, work logs',
+    badge: 'Live in v1.4',
+    route: '/work',
     renderIcon: (c) => <Briefcase size={20} color={c} />,
   },
   {
