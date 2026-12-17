@@ -13,6 +13,7 @@ export {
   openSystemAlarmSettings,
   requestNotificationPermission,
   rescheduleAllTaskAlarms,
+  schedule30DayBackupReminder,
   scheduleDocumentExpiryAlerts,
   scheduleTaskAlarm,
   scheduleTestAlarmNotification,

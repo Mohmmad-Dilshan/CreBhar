@@ -13,6 +13,15 @@ export {
   persistPageOrder,
   seedDefaultFoldersIfEmpty,
 } from './repository';
+export {
+  buildEducationBundleA4Html,
+  buildIdFrontBackA4Html,
+  buildPassportPhotoSheetA4Html,
+  buildProfileCardA4Html,
+  buildSingleOrBundleA4Html,
+  escapeHtml,
+} from './printLayouts';
+export type { PrintableImageItem } from './printLayouts';
 export { useVaultStore } from './store';
 export type {
   CreateDocumentInput,

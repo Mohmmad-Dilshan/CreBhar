@@ -95,6 +95,12 @@ function RootNavigator() {
             animation: 'slide_from_right',
           }}
         />
+        <Stack.Screen
+          name="vault/print"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
       <AddTaskSheet />
       <AlarmGuideModal />

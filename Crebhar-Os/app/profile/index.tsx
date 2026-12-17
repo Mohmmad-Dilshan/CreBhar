@@ -2,19 +2,21 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Camera, ChevronLeft, Plus, Share2, Trash2, User } from 'lucide-react-native';
+import { Camera, ChevronLeft, FileText, Plus, Share2, Trash2, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
+import { createA4PdfFile, fileUriToDataUrl, shareLocalFile } from '@/core/utils/printPdf';
 import {
   buildQuickShareText,
   useProfileStore,
   type ProfileField,
   type UserProfile,
 } from '@/features/profile';
+import { buildProfileCardA4Html, listEducationEntries } from '@/features/vault';
 
 interface ProfileFormProps {
   initialProfile: UserProfile;
@@ -120,6 +122,40 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
     await Share.share({ message: snippet });
   };
 
+  const handleProfileCardPdf = async () => {
+    try {
+      const edu = await listEducationEntries();
+      const photoDataUrl = initialProfile.photoPath
+        ? await fileUriToDataUrl(initialProfile.photoPath, 'image/jpeg')
+        : null;
+      const html = buildProfileCardA4Html({
+        profile: {
+          ...initialProfile,
+          name,
+          dob,
+          phone,
+          email,
+          bloodGroup,
+          addressCurr,
+          addressPerm,
+          emergencyName,
+          emergencyPhone,
+          githubUrl,
+          linkedinUrl,
+          portfolioUrl,
+        },
+        fields,
+        education: edu,
+        photoDataUrl,
+      });
+      const pdfUri = await createA4PdfFile(html);
+      await shareLocalFile(pdfUri, 'application/pdf', 'Crebhar Profile Card PDF');
+      void triggerLightHaptic();
+    } catch {
+      setStatusMsg('Profile PDF nahi ban paya');
+    }
+  };
+
   const inputStyle = [
     styles.input,
     { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
@@ -150,13 +186,22 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
           </Text>
         </View>
 
-        <Pressable
-          onPress={() => void handleQuickShare()}
-          style={[styles.shareBtn, { backgroundColor: colors.accentTint }]}
-        >
-          <Share2 size={16} color={colors.accent} />
-          <Text style={[styles.shareText, { color: colors.accent }]}>Share</Text>
-        </Pressable>
+        <View style={styles.shareCol}>
+          <Pressable
+            onPress={() => void handleQuickShare()}
+            style={[styles.shareBtn, { backgroundColor: colors.accentTint }]}
+          >
+            <Share2 size={15} color={colors.accent} />
+            <Text style={[styles.shareText, { color: colors.accent }]}>Share</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void handleProfileCardPdf()}
+            style={[styles.shareBtn, { backgroundColor: colors.bg }]}
+          >
+            <FileText size={15} color={colors.ink} />
+            <Text style={[styles.shareText, { color: colors.ink }]}>PDF</Text>
+          </Pressable>
+        </View>
       </View>
 
       {error ? <Text style={[styles.feedbackErr, { color: colors.bad }]}>{error}</Text> : null}
@@ -421,8 +466,12 @@ const styles = StyleSheet.create({
   avatarSub: {
     ...typography.caption,
   },
+  shareCol: {
+    gap: spacing.xs,
+    alignItems: 'flex-end',
+  },
   shareBtn: {
-    minHeight: 38,
+    minHeight: 34,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     flexDirection: 'row',

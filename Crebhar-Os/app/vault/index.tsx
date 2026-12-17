@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   Lock,
   Plus,
+  Printer,
   Search,
   Trash2,
   X,
@@ -245,6 +246,13 @@ function VaultUnlockedContent() {
         </Pressable>
 
         <View style={styles.headerBtns}>
+          <Pressable
+            onPress={() => router.push('/vault/print')}
+            style={[styles.lockBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+          >
+            <Printer size={15} color={colors.accent} />
+            <Text style={[styles.lockBtnText, { color: colors.ink }]}>Print</Text>
+          </Pressable>
           <Pressable
             onPress={() => {
               void triggerLightHaptic();
@@ -867,6 +875,16 @@ function VaultUnlockedContent() {
                       : ''}
                   </Text>
                 </View>
+                <Pressable
+                  onPress={() => {
+                    const id = viewingDoc.id;
+                    setViewingDoc(null);
+                    router.push(`/vault/print?docId=${id}`);
+                  }}
+                  style={styles.delIconBtn}
+                >
+                  <Printer size={18} color={colors.accent} />
+                </Pressable>
                 <Pressable
                   onPress={() => {
                     const id = viewingDoc.id;

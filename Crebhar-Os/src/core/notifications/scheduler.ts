@@ -319,3 +319,30 @@ export async function scheduleDocumentExpiryAlerts(params: {
 
   return ids;
 }
+
+export async function schedule30DayBackupReminder(
+  nowMs: number = Date.now()
+): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  await initializeNotifications();
+  const triggerDate = new Date(nowMs + 30 * 24 * 60 * 60 * 1000);
+  try {
+    return await scheduleNotificationAsync({
+      content: {
+        title: 'Crebhar Backup Reminder',
+        body: 'Aakhri encrypted backup ko 30 din ho gaye — Settings me jaake naya backup le lo.',
+        sound: 'default',
+        priority: AndroidNotificationPriority.DEFAULT,
+        data: { kind: 'backup_reminder' },
+      },
+      trigger: {
+        type: SchedulableTriggerInputTypes.DATE,
+        date: triggerDate,
+        channelId: CHANNEL_REMINDERS,
+        delivery: 'bestEffort',
+      },
+    });
+  } catch {
+    return null;
+  }
+}

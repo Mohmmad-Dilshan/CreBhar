@@ -5,6 +5,7 @@ import type { ThemeMode } from '../theme/types';
 
 const THEME_STORAGE_KEY = 'crebhar.prefs.theme_mode';
 const ALARM_ONBOARDING_KEY = 'crebhar.prefs.alarm_onboarding_seen';
+const LAST_BACKUP_AT_KEY = 'crebhar.prefs.last_backup_at';
 
 /**
  * Reads saved non-sensitive theme preference. Defaults safely to 'light' on first run
@@ -38,6 +39,22 @@ export async function loadAlarmOnboardingSeen(): Promise<boolean> {
 export async function saveAlarmOnboardingSeen(seen: boolean): Promise<void> {
   try {
     await AsyncStorage.setItem(ALARM_ONBOARDING_KEY, seen ? '1' : '0');
+  } catch {
+    // Non-fatal preference write failure.
+  }
+}
+
+export async function loadLastBackupAt(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(LAST_BACKUP_AT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLastBackupAt(iso: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(LAST_BACKUP_AT_KEY, iso);
   } catch {
     // Non-fatal preference write failure.
   }

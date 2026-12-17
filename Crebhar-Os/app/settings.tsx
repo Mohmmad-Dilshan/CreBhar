@@ -1,4 +1,6 @@
 import Constants from 'expo-constants';
+import * as DocumentPicker from 'expo-document-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   AlarmClock,
@@ -6,18 +8,33 @@ import {
   BellRing,
   Check,
   ChevronLeft,
+  Download,
+  FileSpreadsheet,
   Lock,
   RefreshCw,
   ShieldCheck,
+  Upload,
+  X,
 } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BrandLogo } from '@/components/BrandLogo';
 import { ScreenContainer } from '@/components/ScreenContainer';
+import {
+  exportAndShareEncryptedBackup,
+  exportSnapshotJsonAndShare,
+  exportTasksCsvAndShare,
+  isBackupOverdue,
+  restoreEncryptedBackupFromFile,
+} from '@/core/backup';
+import { loadLastBackupAt } from '@/core/storage/preferences';
 import { radius, spacing, THEME_LABELS, THEME_MODES, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { useProfileStore } from '@/features/profile';
 import { useRemindersStore } from '@/features/reminders';
 import { useTasksStore } from '@/features/tasks';
+import { useVaultStore } from '@/features/vault';
 
 export default function SettingsScreen() {
   const { mode, colors, setMode } = useTheme();
@@ -28,7 +45,27 @@ export default function SettingsScreen() {
   const openBatteryGuide = useRemindersStore((s) => s.openBatteryGuide);
   const triggerTestNotification = useRemindersStore((s) => s.triggerTestNotification);
   const rescheduleAlarms = useTasksStore((s) => s.rescheduleAlarms);
+  const hydrateTasks = useTasksStore((s) => s.hydrate);
   const showToast = useTasksStore((s) => s.showToast);
+  const hydrateProfile = useProfileStore((s) => s.hydrate);
+  const hydrateVault = useVaultStore((s) => s.hydrate);
+
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const [backupModalMode, setBackupModalMode] = useState<'export' | 'restore' | null>(null);
+  const [pickedRestoreUri, setPickedRestoreUri] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  useEffect(() => {
+    void loadLastBackupAt().then(setLastBackupAt);
+  }, []);
+
+  const backupDue = isBackupOverdue(lastBackupAt);
+  const backupSubLabel = lastBackupAt
+    ? `Aakhri backup: ${lastBackupAt.slice(0, 10)}${backupDue ? ' (30 din ho gaye — naya lo!)' : ''}`
+    : 'Abhi tak backup nahi liya — har 30 din me backup zaroori hai';
 
   const permLabel =
     permissionStatus === 'granted'
@@ -36,6 +73,74 @@ export default function SettingsScreen() {
       : permissionStatus === 'denied'
         ? 'Blocked — Settings me ON karo'
         : 'Allow nahi hui';
+
+  const closeBackupModal = () => {
+    setBackupModalMode(null);
+    setPickedRestoreUri(null);
+    setPassword('');
+    setConfirmPassword('');
+    setBackupError(null);
+  };
+
+  const handleStartRestore = async () => {
+    const picked = await DocumentPicker.getDocumentAsync({
+      type: ['application/zip', 'application/octet-stream', '*/*'],
+      copyToCacheDirectory: true,
+    });
+    if (picked.canceled || !picked.assets[0]?.uri) return;
+    setPickedRestoreUri(picked.assets[0].uri);
+    setBackupError(null);
+    setBackupModalMode('restore');
+  };
+
+  const handleRunBackupAction = async () => {
+    if (backupBusy) return;
+    setBackupError(null);
+
+    if (backupModalMode === 'export') {
+      if (password.trim().length < 6) {
+        setBackupError('Kam se kam 6 characters ka strong password daalo');
+        return;
+      }
+      if (password.trim() !== confirmPassword.trim()) {
+        setBackupError('Dono passwords match nahi ho rahe');
+        return;
+      }
+      setBackupBusy(true);
+      try {
+        await exportAndShareEncryptedBackup(password);
+        const nowIso = new Date().toISOString();
+        setLastBackupAt(nowIso);
+        void triggerLightHaptic();
+        closeBackupModal();
+        showToast('Encrypted backup ZIP taiyaar ho gaya');
+      } catch (err) {
+        setBackupError(err instanceof Error ? err.message : 'Backup export fail ho gaya');
+      } finally {
+        setBackupBusy(false);
+      }
+      return;
+    }
+
+    if (backupModalMode === 'restore' && pickedRestoreUri) {
+      if (password.trim().length < 6) {
+        setBackupError('Backup password daalo');
+        return;
+      }
+      setBackupBusy(true);
+      try {
+        const res = await restoreEncryptedBackupFromFile(pickedRestoreUri, password);
+        await Promise.all([hydrateTasks(), hydrateProfile(), hydrateVault()]);
+        void triggerLightHaptic();
+        closeBackupModal();
+        showToast(`Restore done: ${res.tasksCount} tasks, ${res.docsCount} docs`);
+      } catch (err) {
+        setBackupError(err instanceof Error ? err.message : 'Restore fail ho gaya');
+      } finally {
+        setBackupBusy(false);
+      }
+    }
+  };
 
   return (
     <ScreenContainer bottomInsetSpace={48}>
@@ -55,12 +160,89 @@ export default function SettingsScreen() {
         <View style={styles.brandInfo}>
           <Text style={[styles.brandTitle, { color: colors.ink }]}>Crebhar Life OS</Text>
           <Text style={[styles.brandMeta, { color: colors.mute }]}>
-            Version {Constants.expoConfig?.version ?? '0.3.0'} · Local-first Android build
+            Version {Constants.expoConfig?.version ?? '0.6.0'} · Local-first Android build
           </Text>
         </View>
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Reminders & Alarm</Text>
+      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Backup &amp; Export</Text>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
+        <Pressable
+          onPress={() => {
+            setBackupError(null);
+            setBackupModalMode('export');
+          }}
+          style={styles.actionRow}
+        >
+          <Download size={18} color={backupDue ? colors.sun : colors.ok} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>
+              Encrypted Backup Export (ZIP)
+            </Text>
+            <Text style={[styles.rowSub, { color: backupDue ? colors.sun : colors.mute }]}>
+              {backupSubLabel}
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => void handleStartRestore()}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <Upload size={18} color={colors.accent} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Restore from Encrypted ZIP</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Naye phone par backup file aur password se restore karo
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            void exportTasksCsvAndShare()
+              .then(() => showToast('Tasks CSV export ready'))
+              .catch(() => showToast('CSV export fail ho gaya'));
+          }}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <FileSpreadsheet size={18} color={colors.ok} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Export Tasks CSV</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Excel / Sheets ke liye clean CSV table
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            void exportSnapshotJsonAndShare()
+              .then(() => showToast('JSON snapshot export ready'))
+              .catch(() => showToast('JSON export fail ho gaya'));
+          }}
+          style={[
+            styles.actionRow,
+            { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+          ]}
+        >
+          <FileSpreadsheet size={18} color={colors.mute} />
+          <View style={styles.themeText}>
+            <Text style={[styles.rowTitle, { color: colors.ink }]}>Export Metadata JSON</Text>
+            <Text style={[styles.rowSub, { color: colors.mute }]}>
+              Local SQLite data ka clean JSON snapshot
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+
+      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Reminders &amp; Alarm</Text>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <Pressable
           onPress={() => {
@@ -169,12 +351,12 @@ export default function SettingsScreen() {
         })}
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Security & Architecture</Text>
+      <Text style={[styles.sectionTitle, { color: colors.mute }]}>Security &amp; Architecture</Text>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <View style={styles.infoRow}>
           <ShieldCheck size={18} color={colors.ok} />
           <Text style={[styles.rowTitle, { color: colors.ink }]}>
-            Offline SQLite storage (Live)
+            Offline SQLite + AES-GCM Backup (Live)
           </Text>
         </View>
         <View
@@ -185,10 +367,91 @@ export default function SettingsScreen() {
         >
           <Lock size={18} color={colors.accent} />
           <Text style={[styles.rowTitle, { color: colors.ink }]}>
-            Biometric Vault Lock + FLAG_SECURE (v0.5)
+            Biometric Vault Lock + FLAG_SECURE (Live)
           </Text>
         </View>
       </View>
+
+      <Modal
+        visible={backupModalMode !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeBackupModal}
+      >
+        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
+          <View
+            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                {backupModalMode === 'export' ? 'Backup Password Set Karo' : 'Backup Restore Karo'}
+              </Text>
+              <Pressable onPress={closeBackupModal}>
+                <X size={20} color={colors.ink} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.rowSub, { color: colors.mute, marginBottom: spacing.md }]}>
+              {backupModalMode === 'export'
+                ? 'Ye password backup ZIP ko AES-256-GCM se encrypt karega. Password bhul gaye to restore nahi hoga.'
+                : 'Backup banate waqt jo password rakha tha wo daalo. Purana data replace hoga.'}
+            </Text>
+
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              placeholder="Password (min 6 chars)"
+              placeholderTextColor={colors.mute}
+              style={[
+                styles.input,
+                { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
+              ]}
+            />
+
+            {backupModalMode === 'export' ? (
+              <TextInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry
+                placeholder="Password dobara likho"
+                placeholderTextColor={colors.mute}
+                style={[
+                  styles.input,
+                  { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
+                ]}
+              />
+            ) : null}
+
+            {backupError ? (
+              <Text style={{ color: colors.bad, fontWeight: '600', marginBottom: spacing.sm }}>
+                {backupError}
+              </Text>
+            ) : null}
+
+            <Pressable
+              disabled={backupBusy}
+              onPress={() => void handleRunBackupAction()}
+              style={[styles.primaryWrap, { opacity: backupBusy ? 0.65 : 1 }]}
+            >
+              <LinearGradient
+                colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.primaryBtn}
+              >
+                <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 16 }}>
+                  {backupBusy
+                    ? 'Process ho raha hai...'
+                    : backupModalMode === 'export'
+                      ? 'Encrypted ZIP Banao'
+                      : 'Restore Shuru Karo'}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }
@@ -268,5 +531,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: radius.cardLg,
+    borderWidth: 1,
+    padding: spacing.xl,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  modalTitle: {
+    ...typography.title2,
+  },
+  input: {
+    minHeight: spacing.minTouchTarget,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    ...typography.body,
+  },
+  primaryWrap: {
+    marginTop: spacing.sm,
+    borderRadius: radius.row,
+    overflow: 'hidden',
+  },
+  primaryBtn: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
