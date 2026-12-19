@@ -14,6 +14,19 @@ interface IdeasState {
 
   hydrate: () => Promise<void>;
   addIdea: (input: CreateIdeaInput) => Promise<Idea>;
+  updateIdea: (
+    ideaId: number,
+    patch: {
+      title?: string;
+      problem?: string | null;
+      audience?: string | null;
+      impact?: number;
+      effort?: number;
+      cost?: number;
+      speed?: number;
+      fit?: number;
+    }
+  ) => Promise<void>;
   setVerdictOverride: (ideaId: number, verdict: IdeaVerdict | null) => Promise<void>;
   setIdeaStatus: (ideaId: number, status: IdeaStatus) => Promise<void>;
   deleteIdea: (ideaId: number) => Promise<void>;
@@ -34,6 +47,17 @@ export const useIdeasStore = create<IdeasState>((set) => ({
       ideas: [created, ...s.ideas].sort((a, b) => b.score - a.score || b.id - a.id),
     }));
     return created;
+  },
+
+  updateIdea: async (ideaId, patch) => {
+    const updated = await updateIdeaRecord(ideaId, patch);
+    if (updated) {
+      set((s) => ({
+        ideas: s.ideas
+          .map((i) => (i.id === ideaId ? updated : i))
+          .sort((a, b) => b.score - a.score || b.id - a.id),
+      }));
+    }
   },
 
   setVerdictOverride: async (ideaId, verdict) => {

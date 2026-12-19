@@ -1,29 +1,22 @@
 import { useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   CheckCircle2,
   Circle,
   FileText,
   MapPin,
   Plane,
   Plus,
+  Shield,
   Trash2,
   Wallet,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatPaiseToInr, rupeesInputToPaise } from '@/core/utils/currency';
 import { formatLocalDateKey } from '@/core/utils/date';
@@ -35,6 +28,7 @@ import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 export default function TravelScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
 
   const trips = useTravelStore((s) => s.trips);
@@ -43,6 +37,7 @@ export default function TravelScreen() {
   const addTripItem = useTravelStore((s) => s.addTripItem);
   const toggleTripItemDone = useTravelStore((s) => s.toggleTripItemDone);
   const linkTicketDocument = useTravelStore((s) => s.linkTicketDocument);
+  const deleteTripItem = useTravelStore((s) => s.deleteTripItem);
   const cycleTripStatus = useTravelStore((s) => s.cycleTripStatus);
   const deleteTrip = useTravelStore((s) => s.deleteTrip);
 
@@ -58,6 +53,7 @@ export default function TravelScreen() {
   const [destination, setDestination] = useState('');
   const [startDate, setStartDate] = useState(() => formatLocalDateKey(new Date()));
   const [budgetStr, setBudgetStr] = useState('');
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const [itemTitleInputs, setItemTitleInputs] = useState<Record<number, string>>({});
   const [itemKindByTrip, setItemKindByTrip] = useState<Record<number, TripItemKind>>({});
@@ -65,6 +61,11 @@ export default function TravelScreen() {
   const [expenseTripId, setExpenseTripId] = useState<number | null>(null);
   const [expenseAmt, setExpenseAmt] = useState('');
   const [expenseNote, setExpenseNote] = useState('');
+  const [expenseError, setExpenseError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(
+    null
+  );
+  const [pendingDeleteTripId, setPendingDeleteTripId] = useState<number | null>(null);
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -79,11 +80,12 @@ export default function TravelScreen() {
   const scopedTrips = useMemo(() => {
     if (!expandedIds) return trips;
     const allowed = new Set(expandedIds);
-    return trips.filter((t) => allowed.has(t.workspaceId));
+    return trips.filter((item) => allowed.has(item.workspaceId));
   }, [expandedIds, trips]);
 
   const handleCreateTrip = async () => {
     try {
+      setCreateError(null);
       const budgetPaise = budgetStr.trim() ? rupeesInputToPaise(budgetStr) : 0;
       await addTrip({
         workspaceId: activeWriteWsId,
@@ -97,8 +99,9 @@ export default function TravelScreen() {
       setDestination('');
       setBudgetStr('');
       setCreateOpen(false);
+      setBanner({ tone: 'success', text: 'Trip created with default packing list.' });
     } catch (err) {
-      Alert.alert('Trip', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setCreateError(err instanceof Error ? err.message : 'Could not create trip.');
     }
   };
 
@@ -114,10 +117,11 @@ export default function TravelScreen() {
     if (expenseTripId === null) return;
     const acc = accounts.find((a) => !a.archived);
     if (!acc) {
-      Alert.alert('Account missing', 'Pehle Money screen me ek account banao.');
+      setExpenseError('Create an account in Money first.');
       return;
     }
     try {
+      setExpenseError(null);
       await addTransaction({
         workspaceId: activeWriteWsId,
         accountId: acc.id,
@@ -130,44 +134,48 @@ export default function TravelScreen() {
       setExpenseAmt('');
       setExpenseNote('');
       setExpenseTripId(null);
+      setBanner({ tone: 'success', text: 'Trip expense recorded.' });
     } catch (err) {
-      Alert.alert('Trip Expense', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setExpenseError(err instanceof Error ? err.message : 'Could not save expense.');
     }
   };
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Trips, Packing &amp; Tickets</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Travel</Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            void triggerLightHaptic();
-            setCreateOpen(true);
-          }}
-          style={[styles.addBtn, { backgroundColor: colors.accent }]}
-        >
-          <Plus size={18} color={colors.onAccent} />
-          <Text style={[styles.btnText, { color: colors.onAccent }]}>Trip</Text>
-        </Pressable>
-      </View>
+      <AppHeader
+        subtitle="Packing, Itinerary & Tickets"
+        title={t('mod_travel_title')}
+        backLabel={t('common_back')}
+        rightSlot={
+          <Pressable
+            onPress={() => {
+              void triggerLightHaptic();
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+            style={[styles.addBtn, { backgroundColor: colors.accent }]}
+          >
+            <Plus size={18} color={colors.onAccent} />
+          </Pressable>
+        }
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
       {scopedTrips.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-          <Plane size={28} color={colors.accent} />
-          <Text style={[styles.cardTitle, { color: colors.ink }]}>Plan Your Next Trip</Text>
-          <Text style={[styles.body, { color: colors.mute }]}>
-            Packing essentials, day-by-day itinerary, Vault ticket PDFs aur trip expenses sab ek
-            saath manage karo.
-          </Text>
-        </View>
+        <EmptyState
+          icon={<Plane size={26} color={colors.ok} />}
+          title="Plan your next trip"
+          description="Manage packing checklists, itineraries, Vault ticket PDFs, and trip expenses in one place."
+          ctaLabel="New Trip"
+          onCtaPress={() => setCreateOpen(true)}
+        />
       ) : (
         <View style={styles.stack}>
           {scopedTrips.map((trip) => {
@@ -201,7 +209,7 @@ export default function TravelScreen() {
                       {trip.status.toUpperCase()}
                     </Text>
                   </Pressable>
-                  <Pressable onPress={() => void deleteTrip(trip.id)} hitSlop={8}>
+                  <Pressable onPress={() => setPendingDeleteTripId(trip.id)} hitSlop={8}>
                     <Trash2 size={16} color={colors.bad} />
                   </Pressable>
                 </View>
@@ -213,7 +221,10 @@ export default function TravelScreen() {
                     {trip.budgetPaise > 0 ? ` / ${formatPaiseToInr(trip.budgetPaise)}` : ''}
                   </Text>
                   <Pressable
-                    onPress={() => setExpenseTripId(trip.id)}
+                    onPress={() => {
+                      setExpenseError(null);
+                      setExpenseTripId(trip.id);
+                    }}
                     style={[styles.smallBtn, { backgroundColor: colors.accentTint }]}
                   >
                     <Wallet size={13} color={colors.accent} />
@@ -250,7 +261,7 @@ export default function TravelScreen() {
                           </Text>
                           {linkedDoc ? (
                             <Text style={[styles.caption, { color: colors.ok }]}>
-                              Ticket/Doc: {linkedDoc.title}
+                              Doc: {linkedDoc.title}
                             </Text>
                           ) : null}
                         </View>
@@ -266,11 +277,13 @@ export default function TravelScreen() {
                           </Text>
                         </Pressable>
                       ) : null}
+                      <Pressable onPress={() => void deleteTripItem(it.id)} hitSlop={8}>
+                        <Trash2 size={14} color={colors.mute} />
+                      </Pressable>
                     </View>
                   );
                 })}
 
-                {/* Add Trip Item */}
                 <View style={styles.rowGapWrap}>
                   {(['packing', 'itinerary', 'ticket'] as const).map((k) => (
                     <Pressable
@@ -303,7 +316,10 @@ export default function TravelScreen() {
                     }
                     placeholder={`Add ${addKind} item...`}
                     placeholderTextColor={colors.mute}
-                    style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
+                    style={[
+                      styles.inputInline,
+                      { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                    ]}
                   />
                   <Pressable
                     onPress={() => void handleAddTripItem(trip.id)}
@@ -318,160 +334,156 @@ export default function TravelScreen() {
         </View>
       )}
 
-      {/* Create Trip Modal */}
-      <Modal visible={createOpen} transparent animationType="slide">
-        <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Naya Trip</Text>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              placeholder="Trip name (e.g. Jaipur Conference)"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <TextInput
-              value={destination}
-              onChangeText={setDestination}
-              placeholder="Destination city"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <TextInput
-              value={startDate}
-              onChangeText={setStartDate}
-              placeholder="Start date YYYY-MM-DD"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <TextInput
-              value={budgetStr}
-              onChangeText={setBudgetStr}
-              keyboardType="numeric"
-              placeholder="Budget ₹ (optional)"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setCreateOpen(false)} style={styles.backBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleCreateTrip()}
-                style={[styles.addBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.btnText, { color: colors.onAccent }]}>Create Trip</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <FormSheet
+        visible={createOpen}
+        title="New Trip"
+        onClose={() => setCreateOpen(false)}
+        errorText={createError}
+        onPrimaryPress={() => void handleCreateTrip()}
+      >
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Trip name (e.g. Jaipur Conference)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={destination}
+          onChangeText={setDestination}
+          placeholder="Destination city"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={startDate}
+          onChangeText={setStartDate}
+          placeholder="Start date YYYY-MM-DD"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={budgetStr}
+          onChangeText={setBudgetStr}
+          keyboardType="numeric"
+          placeholder="Budget ₹ (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
 
-      {/* Link Ticket Doc Modal */}
-      <Modal visible={ticketDocTargetId !== null} transparent animationType="slide">
-        <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>
-              Attach Ticket / ID from Vault
-            </Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              {documents.map((d) => (
-                <Pressable
-                  key={d.id}
-                  onPress={() => {
-                    if (ticketDocTargetId !== null) {
-                      void linkTicketDocument(ticketDocTargetId, d.id);
-                    }
-                    setTicketDocTargetId(null);
-                  }}
-                  style={[styles.docOption, { borderColor: colors.line }]}
-                >
-                  <Text style={[styles.bodyStrong, { color: colors.ink }]}>{d.title}</Text>
-                  <Text style={[styles.caption, { color: colors.mute }]}>{d.docType}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <Pressable onPress={() => setTicketDocTargetId(null)} style={styles.backBtn}>
-              <Text style={[styles.bodyStrong, { color: colors.mute }]}>Close</Text>
+      <FormSheet
+        visible={ticketDocTargetId !== null}
+        title="Attach Ticket from Vault"
+        onClose={() => setTicketDocTargetId(null)}
+        cancelLabel={t('common_close')}
+      >
+        <Pressable
+          onPress={() => {
+            if (ticketDocTargetId !== null) void linkTicketDocument(ticketDocTargetId, null);
+            setTicketDocTargetId(null);
+          }}
+          style={[styles.docOption, { borderColor: colors.line, backgroundColor: colors.bg }]}
+        >
+          <Text style={[styles.bodyStrong, { color: colors.mute }]}>Unlink Document</Text>
+        </Pressable>
+        {documents.length === 0 ? (
+          <EmptyState
+            icon={<Shield size={24} color={colors.accent} />}
+            title="Vault is empty"
+            description="Upload your ticket or ID in Document Vault first, then attach it here."
+            ctaLabel="Open Vault"
+            onCtaPress={() => {
+              setTicketDocTargetId(null);
+              router.push('/vault');
+            }}
+          />
+        ) : (
+          documents.map((d) => (
+            <Pressable
+              key={d.id}
+              onPress={() => {
+                if (ticketDocTargetId !== null) void linkTicketDocument(ticketDocTargetId, d.id);
+                setTicketDocTargetId(null);
+              }}
+              style={[styles.docOption, { borderColor: colors.line, backgroundColor: colors.bg }]}
+            >
+              <Text style={[styles.bodyStrong, { color: colors.ink }]}>{d.title}</Text>
+              <Text style={[styles.caption, { color: colors.mute }]}>{d.docType}</Text>
             </Pressable>
-          </View>
-        </View>
-      </Modal>
+          ))
+        )}
+      </FormSheet>
 
-      {/* Trip Expense Modal */}
-      <Modal visible={expenseTripId !== null} transparent animationType="slide">
-        <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Add Trip Expense</Text>
-            <TextInput
-              value={expenseAmt}
-              onChangeText={setExpenseAmt}
-              keyboardType="decimal-pad"
-              placeholder="Amount ₹"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <TextInput
-              value={expenseNote}
-              onChangeText={setExpenseNote}
-              placeholder="Note (Train ticket, cab, hotel)"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setExpenseTripId(null)} style={styles.backBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleLogTripExpense()}
-                style={[styles.addBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.btnText, { color: colors.onAccent }]}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <FormSheet
+        visible={expenseTripId !== null}
+        title="Add Trip Expense"
+        onClose={() => setExpenseTripId(null)}
+        errorText={expenseError}
+        onPrimaryPress={() => void handleLogTripExpense()}
+      >
+        <TextInput
+          value={expenseAmt}
+          onChangeText={setExpenseAmt}
+          keyboardType="decimal-pad"
+          placeholder="Amount ₹"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={expenseNote}
+          onChangeText={setExpenseNote}
+          placeholder="Note (Train ticket, cab, hotel)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteTripId !== null}
+        title={t('common_delete_title')}
+        message="This trip and all its packing/itinerary items will be removed."
+        onCancel={() => setPendingDeleteTripId(null)}
+        onConfirm={() => {
+          if (pendingDeleteTripId !== null) void deleteTrip(pendingDeleteTripId);
+          setPendingDeleteTripId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
+  flexOne: { flex: 1 },
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
-  addBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  btnText: { ...typography.bodyStrong },
-  stack: { gap: spacing.md, marginBottom: spacing.xl },
-  stackSm: { gap: spacing.xs },
+  stack: { gap: spacing.sm, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -489,10 +501,10 @@ const styles = StyleSheet.create({
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   rowGapWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   badgeChip: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -510,36 +522,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.xs + 2,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   inputInline: {
     flex: 1,
-    minHeight: 40,
-    borderWidth: 1,
+    minHeight: 42,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   iconAddBtn: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    maxHeight: '80%',
-  },
-  modalScroll: { maxHeight: 300 },
   docOption: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     padding: spacing.md,
     gap: 2,

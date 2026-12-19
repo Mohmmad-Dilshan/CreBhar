@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -14,7 +13,9 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, GroupedSection, IconSquircle, ListRow } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { useVaultScreenProtection } from '@/core/security';
 import { useModuleTogglesStore } from '@/core/storage/moduleToggles';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
@@ -42,6 +43,7 @@ export default function DashboardScreen() {
   useVaultScreenProtection();
 
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const toggles = useModuleTogglesStore((s) => s.toggles);
 
@@ -125,31 +127,28 @@ export default function DashboardScreen() {
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>{selectedWsName}</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Dashboard</Text>
-        </View>
-      </View>
+      <AppHeader
+        subtitle={selectedWsName}
+        title={t('mod_dashboard_title')}
+        backLabel={t('common_back')}
+      />
 
       <WorkspaceSwitcher />
 
-      {/* Tasks & Goals KPI Row */}
       <View style={styles.kpiRow}>
         <Pressable
           onPress={() => router.push('/(tabs)')}
           style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.line }]}
         >
-          <CheckCircle2 size={18} color={colors.accent} />
+          <IconSquircle bg={colors.accentTint} size={36}>
+            <CheckCircle2 size={18} color={colors.accent} />
+          </IconSquircle>
           <Text style={[styles.kpiVal, { color: colors.ink }]}>
             {taskSummary.todayDoneCount}/
             {taskSummary.todayDoneCount + taskSummary.todayPendingCount}
           </Text>
           <Text style={[styles.caption, { color: colors.mute }]}>
-            Aaj tasks ({taskSummary.overdueTasks.length} overdue)
+            {t('today_title')} ({taskSummary.overdueTasks.length} overdue)
           </Text>
         </Pressable>
 
@@ -158,7 +157,9 @@ export default function DashboardScreen() {
             onPress={() => router.push('/goals')}
             style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.line }]}
           >
-            <Target size={18} color={colors.ok} />
+            <IconSquircle bg={`${colors.ok}1F`} size={36}>
+              <Target size={18} color={colors.ok} />
+            </IconSquircle>
             <Text style={[styles.kpiVal, { color: colors.ink }]}>{avgGoalPercent}%</Text>
             <Text style={[styles.caption, { color: colors.mute }]}>
               {activeGoals.length} active goals
@@ -167,109 +168,85 @@ export default function DashboardScreen() {
         ) : null}
       </View>
 
-      {/* Money Card */}
       {toggles.money ? (
-        <Pressable
-          onPress={() => router.push('/money')}
-          style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
-        >
-          <View style={styles.rowBetween}>
-            <View style={styles.rowGap}>
-              <Wallet size={18} color={colors.accent} />
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Money ({currentMonth})</Text>
-            </View>
-            <Text style={[styles.captionStrong, { color: colors.accent }]}>Open Ledger</Text>
-          </View>
-
-          <View style={styles.moneyGrid}>
-            <View style={styles.moneyCol}>
-              <Text style={[styles.caption, { color: colors.mute }]}>Income</Text>
-              <Text style={[styles.bodyStrong, { color: colors.ok }]}>
-                {formatPaiseToInr(moneySummary.incomePaise, { showSign: true })}
-              </Text>
-            </View>
-            <View style={styles.moneyCol}>
-              <Text style={[styles.caption, { color: colors.mute }]}>Expense</Text>
-              <Text style={[styles.bodyStrong, { color: colors.bad }]}>
-                {formatPaiseToInr(-moneySummary.expensePaise)}
-              </Text>
-            </View>
-            <View style={styles.moneyCol}>
-              <Text style={[styles.caption, { color: colors.mute }]}>Total Balance</Text>
-              <Text style={[styles.bodyStrong, { color: colors.ink }]}>
-                {formatPaiseToInr(totalNetBalancePaise)}
-              </Text>
-            </View>
-          </View>
-
+        <GroupedSection title={`${t('mod_money_title')} · ${currentMonth}`}>
+          <ListRow
+            icon={<Wallet size={17} color={colors.ok} />}
+            iconBg={`${colors.ok}1F`}
+            title="Total Balance"
+            subtitle={`In ${formatPaiseToInr(moneySummary.incomePaise, { showSign: true })} · Out ${formatPaiseToInr(-moneySummary.expensePaise)}`}
+            rightText={formatPaiseToInr(totalNetBalancePaise)}
+            showChevron
+            showDivider={moneySummary.pendingReimbursementPaise > 0}
+            onPress={() => router.push('/money')}
+          />
           {moneySummary.pendingReimbursementPaise > 0 ? (
-            <Text style={[styles.captionStrong, { color: colors.sun }]}>
-              Pending reimbursement: {formatPaiseToInr(moneySummary.pendingReimbursementPaise)}
-            </Text>
+            <ListRow
+              title="Pending Reimbursements"
+              rightText={formatPaiseToInr(moneySummary.pendingReimbursementPaise)}
+              showDivider={false}
+              onPress={() => router.push('/money')}
+            />
           ) : null}
-        </Pressable>
+        </GroupedSection>
       ) : null}
 
-      {/* Next 7 Days Important Days */}
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-        <View style={styles.rowBetween}>
-          <View style={styles.rowGap}>
-            <CalendarClock size={18} color={colors.sun} />
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Agle 7 Din</Text>
-          </View>
-          <Pressable onPress={() => router.push('/(tabs)/plan')}>
-            <Text style={[styles.captionStrong, { color: colors.accent }]}>Calendar</Text>
-          </Pressable>
-        </View>
+      <GroupedSection title="Next 7 Days">
         {next7ImportantDays.length === 0 ? (
-          <Text style={[styles.caption, { color: colors.mute }]}>
-            Agle 7 dino me koi Important Day nahi hai.
-          </Text>
+          <ListRow
+            icon={<CalendarClock size={17} color={colors.sun} />}
+            iconBg={`${colors.sun}1F`}
+            title="No upcoming dates"
+            subtitle="Tap to open calendar"
+            showChevron
+            showDivider={false}
+            onPress={() => router.push('/(tabs)/plan')}
+          />
         ) : (
-          next7ImportantDays.map(({ item, daysLeft }) => (
-            <View key={item.id} style={[styles.listRow, { borderColor: colors.line }]}>
-              <Text style={[styles.bodyStrong, { color: colors.ink }]}>{item.title}</Text>
-              <Text
-                style={[styles.captionStrong, { color: daysLeft === 0 ? colors.bad : colors.sun }]}
-              >
-                {daysLeft === 0 ? 'Aaj' : `${daysLeft}d`}
-              </Text>
-            </View>
+          next7ImportantDays.map(({ item, daysLeft }, idx) => (
+            <ListRow
+              key={item.id}
+              icon={<CalendarClock size={17} color={daysLeft === 0 ? colors.bad : colors.sun} />}
+              iconBg={`${daysLeft === 0 ? colors.bad : colors.sun}1F`}
+              title={item.title}
+              subtitle={item.date}
+              rightText={daysLeft === 0 ? t('today_title') : `${daysLeft}d`}
+              showDivider={idx < next7ImportantDays.length - 1}
+              onPress={() => router.push('/(tabs)/plan')}
+            />
           ))
         )}
-      </View>
+      </GroupedSection>
 
-      {/* Expiring Docs (60 days) */}
-      <Pressable
-        onPress={() => router.push('/vault')}
-        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
-      >
-        <View style={styles.rowBetween}>
-          <View style={styles.rowGap}>
-            <ShieldAlert size={18} color={expiringDocs.length > 0 ? colors.sun : colors.ok} />
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Expiring Documents</Text>
-          </View>
-          <Text style={[styles.captionStrong, { color: colors.accent }]}>Vault</Text>
-        </View>
+      <GroupedSection title="Expiring Documents">
         {expiringDocs.length === 0 ? (
-          <Text style={[styles.caption, { color: colors.mute }]}>
-            Agle 60 dino me koi document expire nahi ho raha.
-          </Text>
+          <ListRow
+            icon={<ShieldAlert size={17} color={colors.ok} />}
+            iconBg={`${colors.ok}1F`}
+            title="All documents current"
+            subtitle="Nothing expiring within 60 days"
+            showChevron
+            showDivider={false}
+            onPress={() => router.push('/vault')}
+          />
         ) : (
-          expiringDocs.slice(0, 5).map(({ doc, daysLeft }) => (
-            <View key={doc.id} style={[styles.listRow, { borderColor: colors.line }]}>
-              <Text style={[styles.bodyStrong, { color: colors.ink }]}>{doc.title}</Text>
-              <Text
-                style={[styles.captionStrong, { color: daysLeft <= 7 ? colors.bad : colors.sun }]}
-              >
-                {daysLeft < 0 ? 'Expired' : `${daysLeft}d left`}
-              </Text>
-            </View>
-          ))
+          expiringDocs
+            .slice(0, 5)
+            .map(({ doc, daysLeft }, idx, arr) => (
+              <ListRow
+                key={doc.id}
+                icon={<ShieldAlert size={17} color={daysLeft <= 7 ? colors.bad : colors.sun} />}
+                iconBg={`${daysLeft <= 7 ? colors.bad : colors.sun}1F`}
+                title={doc.title}
+                subtitle={doc.expiryDate ?? undefined}
+                rightText={daysLeft < 0 ? 'Expired' : `${daysLeft}d`}
+                showDivider={idx < arr.length - 1}
+                onPress={() => router.push('/vault')}
+              />
+            ))
         )}
-      </Pressable>
+      </GroupedSection>
 
-      {/* Quick Module Shortcuts */}
       <View style={styles.shortcutRow}>
         {toggles.ideas ? (
           <Pressable
@@ -277,7 +254,9 @@ export default function DashboardScreen() {
             style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
           >
             <Lightbulb size={16} color={colors.accent} />
-            <Text style={[styles.captionStrong, { color: colors.ink }]}>Ideas</Text>
+            <Text style={[styles.captionStrong, { color: colors.ink }]}>
+              {t('mod_ideas_title')}
+            </Text>
           </Pressable>
         ) : null}
         {toggles.notes ? (
@@ -286,7 +265,9 @@ export default function DashboardScreen() {
             style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
           >
             <FileText size={16} color={colors.accent} />
-            <Text style={[styles.captionStrong, { color: colors.ink }]}>Notes</Text>
+            <Text style={[styles.captionStrong, { color: colors.ink }]}>
+              {t('mod_notes_title')}
+            </Text>
           </Pressable>
         ) : null}
         {toggles.checklists ? (
@@ -295,7 +276,9 @@ export default function DashboardScreen() {
             style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
           >
             <ClipboardCheck size={16} color={colors.accent} />
-            <Text style={[styles.captionStrong, { color: colors.ink }]}>Checklists</Text>
+            <Text style={[styles.captionStrong, { color: colors.ink }]}>
+              {t('mod_checklists_title')}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -304,57 +287,17 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
-  kpiRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  kpiRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
   kpiCard: {
     flex: 1,
     borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.md,
-    gap: 4,
-  },
-  kpiVal: { ...typography.title2 },
-  card: {
-    borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
-    gap: spacing.sm,
-    marginBottom: spacing.md,
+    gap: 6,
   },
-  cardTitle: { ...typography.section },
-  bodyStrong: { ...typography.bodyStrong },
+  kpiVal: { ...typography.title2, marginTop: 2 },
   caption: { ...typography.caption },
   captionStrong: { ...typography.caption, fontWeight: '600' },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  moneyGrid: { flexDirection: 'row', gap: spacing.sm, marginTop: 4 },
-  moneyCol: { flex: 1, gap: 2 },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   shortcutRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -365,7 +308,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

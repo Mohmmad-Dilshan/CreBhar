@@ -7,9 +7,15 @@ import {
   createSkillRecord,
   createStudySessionRecord,
   createSubjectRecord,
+  deleteApplicationRecord,
+  deleteCertificationRecord,
+  deleteExamRecord,
+  deleteSkillRecord,
+  deleteSubjectRecord,
   incrementSkillHoursRecord,
   listAllStudyData,
   updateApplicationStatusRecord,
+  updateCertificationDocRecord,
 } from './repository';
 import type {
   ApplicationItem,
@@ -64,6 +70,12 @@ interface StudyState {
     appliedOn: string;
     notes?: string | null;
   }) => Promise<ApplicationItem>;
+  deleteSubject: (id: number) => Promise<void>;
+  deleteExam: (id: number) => Promise<void>;
+  linkCertificationDoc: (id: number, documentId: number | null) => Promise<void>;
+  deleteCertification: (id: number) => Promise<void>;
+  deleteSkill: (id: number) => Promise<void>;
+  deleteApplication: (id: number) => Promise<void>;
   cycleApplicationStatus: (id: number) => Promise<void>;
 }
 
@@ -128,6 +140,41 @@ export const useStudyStore = create<StudyState>((set, get) => ({
     const created = await createApplicationRecord(input);
     set((s) => ({ applications: [created, ...s.applications] }));
     return created;
+  },
+
+  deleteSubject: async (id) => {
+    const ok = await deleteSubjectRecord(id);
+    if (ok) {
+      set((s) => ({
+        subjects: s.subjects.filter((sub) => sub.id !== id),
+        sessions: s.sessions.filter((ses) => ses.subjectId !== id),
+      }));
+    }
+  },
+
+  deleteExam: async (id) => {
+    const ok = await deleteExamRecord(id);
+    if (ok) set((s) => ({ exams: s.exams.filter((e) => e.id !== id) }));
+  },
+
+  linkCertificationDoc: async (id, documentId) => {
+    const upd = await updateCertificationDocRecord(id, documentId);
+    if (upd) set((s) => ({ certifications: s.certifications.map((c) => (c.id === id ? upd : c)) }));
+  },
+
+  deleteCertification: async (id) => {
+    const ok = await deleteCertificationRecord(id);
+    if (ok) set((s) => ({ certifications: s.certifications.filter((c) => c.id !== id) }));
+  },
+
+  deleteSkill: async (id) => {
+    const ok = await deleteSkillRecord(id);
+    if (ok) set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) }));
+  },
+
+  deleteApplication: async (id) => {
+    const ok = await deleteApplicationRecord(id);
+    if (ok) set((s) => ({ applications: s.applications.filter((a) => a.id !== id) }));
   },
 
   cycleApplicationStatus: async (id) => {

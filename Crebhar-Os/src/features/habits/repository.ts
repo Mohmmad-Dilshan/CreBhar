@@ -103,6 +103,25 @@ export async function toggleHabitLogRecord(
   return mapHabitLog(inserted[0]);
 }
 
+export async function updateHabitRecord(
+  habitId: number,
+  patch: { title?: string; frequency?: HabitFrequency },
+  database?: CrebharDatabase
+): Promise<Habit | null> {
+  const db = database ?? (await getDb());
+  const nextTitle = patch.title !== undefined ? patch.title.trim() : undefined;
+  if (nextTitle !== undefined && !nextTitle) throw new Error('Habit naam khali nahi ho sakta');
+  const updated = await db
+    .update(habits)
+    .set({
+      ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+      ...(patch.frequency !== undefined ? { frequency: patch.frequency } : {}),
+    })
+    .where(eq(habits.id, habitId))
+    .returning();
+  return updated[0] ? mapHabit(updated[0]) : null;
+}
+
 export async function deleteHabitRecord(
   habitId: number,
   database?: CrebharDatabase

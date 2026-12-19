@@ -8,6 +8,7 @@ import {
   createLoanRecord,
   createTransactionRecord,
   deleteBillRecord,
+  deleteBudgetRecord,
   deleteLoanRecord,
   deleteTransactionRecord,
   listBills,
@@ -18,6 +19,10 @@ import {
   markTransactionReimbursedRecord,
   seedDefaultAccountsIfEmpty,
   settleLoanRecord,
+  updateAccountRecord,
+  updateBillRecord,
+  updateLoanRecord,
+  updateTransactionRecord,
   upsertBudgetRecord,
 } from './repository';
 import type {
@@ -45,14 +50,28 @@ interface MoneyState {
 
   hydrate: () => Promise<void>;
   addAccount: (input: CreateAccountInput) => Promise<MoneyAccount | null>;
+  archiveAccount: (accountId: number) => Promise<void>;
   addTransaction: (input: CreateTransactionInput) => Promise<MoneyTransaction | null>;
+  updateTransaction: (
+    txId: number,
+    patch: { amountPaise?: number; note?: string | null; date?: string; reimbursable?: boolean }
+  ) => Promise<MoneyTransaction | null>;
   toggleReimbursed: (txId: number) => Promise<void>;
   deleteTransaction: (txId: number) => Promise<void>;
   saveBudget: (input: CreateBudgetInput) => Promise<MoneyBudget | null>;
+  deleteBudget: (budgetId: number) => Promise<void>;
   addBill: (input: CreateBillInput) => Promise<MoneyBill | null>;
+  updateBill: (
+    billId: number,
+    patch: { name?: string; amountPaise?: number; dueDay?: number }
+  ) => Promise<MoneyBill | null>;
   toggleBillPaid: (billId: number, monthYYYYMM: string) => Promise<void>;
   deleteBill: (billId: number) => Promise<void>;
   addLoan: (input: CreateLoanInput) => Promise<MoneyLoan | null>;
+  updateLoan: (
+    loanId: number,
+    patch: { person?: string; amountPaise?: number; direction?: 'given' | 'taken' }
+  ) => Promise<MoneyLoan | null>;
   toggleLoanSettled: (loanId: number) => Promise<void>;
   deleteLoan: (loanId: number) => Promise<void>;
   clearError: () => void;
@@ -99,6 +118,15 @@ export const useMoneyStore = create<MoneyState>((set, get) => ({
     }
   },
 
+  archiveAccount: async (accountId) => {
+    const updated = await updateAccountRecord(accountId, { archived: true });
+    if (updated) {
+      set((state) => ({
+        accounts: state.accounts.map((a) => (a.id === accountId ? updated : a)),
+      }));
+    }
+  },
+
   addTransaction: async (input) => {
     set({ error: null });
     try {
@@ -112,6 +140,24 @@ export const useMoneyStore = create<MoneyState>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Transaction save fail';
       set({ error: message });
+      return null;
+    }
+  },
+
+  updateTransaction: async (txId, patch) => {
+    set({ error: null });
+    try {
+      const updated = await updateTransactionRecord(txId, patch);
+      if (updated) {
+        set((state) => ({
+          transactions: state.transactions
+            .map((t) => (t.id === txId ? updated : t))
+            .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
+        }));
+      }
+      return updated;
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Transaction update failed' });
       return null;
     }
   },
@@ -152,6 +198,11 @@ export const useMoneyStore = create<MoneyState>((set, get) => ({
     }
   },
 
+  deleteBudget: async (budgetId) => {
+    await deleteBudgetRecord(budgetId);
+    set((state) => ({ budgets: state.budgets.filter((b) => b.id !== budgetId) }));
+  },
+
   addBill: async (input) => {
     set({ error: null });
     try {
@@ -161,6 +212,20 @@ export const useMoneyStore = create<MoneyState>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Bill save fail';
       set({ error: message });
+      return null;
+    }
+  },
+
+  updateBill: async (billId, patch) => {
+    set({ error: null });
+    try {
+      const updated = await updateBillRecord(billId, patch);
+      if (updated) {
+        set((state) => ({ bills: state.bills.map((b) => (b.id === billId ? updated : b)) }));
+      }
+      return updated;
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Bill update failed' });
       return null;
     }
   },
@@ -189,6 +254,20 @@ export const useMoneyStore = create<MoneyState>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Udhaar save fail';
       set({ error: message });
+      return null;
+    }
+  },
+
+  updateLoan: async (loanId, patch) => {
+    set({ error: null });
+    try {
+      const updated = await updateLoanRecord(loanId, patch);
+      if (updated) {
+        set((state) => ({ loans: state.loans.map((l) => (l.id === loanId ? updated : l)) }));
+      }
+      return updated;
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Loan update failed' });
       return null;
     }
   },

@@ -1,27 +1,40 @@
-import { useRouter } from 'expo-router';
-import { ArrowLeft, Check, Play, Plus, Square } from 'lucide-react-native';
+import {
+  Briefcase,
+  Check,
+  FileText,
+  Pencil,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatLocalDateKey } from '@/core/utils/date';
 import { useTasksStore } from '@/features/tasks';
-import { sumProjectMinutes, useWorkStore } from '@/features/work';
+import { sumProjectMinutes, useWorkStore, type WorkProject } from '@/features/work';
 import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 type WorkTab = 'projects' | 'kanban' | 'logs';
 
 export default function WorkScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
 
   const projects = useWorkStore((s) => s.projects);
   const timeEntries = useWorkStore((s) => s.timeEntries);
   const workLogs = useWorkStore((s) => s.workLogs);
   const activeTimer = useWorkStore((s) => s.activeTimer);
   const addProject = useWorkStore((s) => s.addProject);
+  const updateProject = useWorkStore((s) => s.updateProject);
+  const deleteProject = useWorkStore((s) => s.deleteProject);
+  const deleteWorkLog = useWorkStore((s) => s.deleteWorkLog);
   const cycleProjectStatus = useWorkStore((s) => s.cycleProjectStatus);
   const startWorkTimer = useWorkStore((s) => s.startWorkTimer);
   const stopWorkTimer = useWorkStore((s) => s.stopWorkTimer);
@@ -41,6 +54,18 @@ export default function WorkScreen() {
   const [kanbanTitle, setKanbanTitle] = useState('');
   const [logSummary, setLogSummary] = useState('');
   const [logInvoiceDue, setLogInvoiceDue] = useState('');
+  const [banner, setBanner] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+
+  const [editingProj, setEditingProj] = useState<WorkProject | null>(null);
+  const [editProjName, setEditProjName] = useState('');
+  const [editProjClient, setEditProjClient] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'project' | 'log';
+    id: number;
+    label: string;
+  } | null>(null);
 
   const todayKey = formatLocalDateKey(new Date());
 
@@ -63,7 +88,7 @@ export default function WorkScreen() {
   const scopedTasks = useMemo(() => {
     if (!expandedIds) return tasks;
     const allowed = new Set(expandedIds);
-    return tasks.filter((t) => t.workspaceId !== null && allowed.has(t.workspaceId));
+    return tasks.filter((item) => item.workspaceId !== null && allowed.has(item.workspaceId));
   }, [expandedIds, tasks]);
 
   const scopedLogs = useMemo(() => {
@@ -73,15 +98,15 @@ export default function WorkScreen() {
   }, [expandedIds, workLogs]);
 
   const todoTasks = useMemo(
-    () => scopedTasks.filter((t) => t.doneAt === null && t.priority < 2),
+    () => scopedTasks.filter((item) => item.doneAt === null && item.priority < 2),
     [scopedTasks]
   );
   const doingTasks = useMemo(
-    () => scopedTasks.filter((t) => t.doneAt === null && t.priority === 2),
+    () => scopedTasks.filter((item) => item.doneAt === null && item.priority === 2),
     [scopedTasks]
   );
   const doneTasks = useMemo(
-    () => scopedTasks.filter((t) => t.doneAt !== null).slice(0, 8),
+    () => scopedTasks.filter((item) => item.doneAt !== null).slice(0, 8),
     [scopedTasks]
   );
 
@@ -90,8 +115,24 @@ export default function WorkScreen() {
       await addProject({ workspaceId: activeWriteWsId, name: projName, clientName });
       setProjName('');
       setClientName('');
+      setBanner({ tone: 'success', text: 'Project added.' });
     } catch (err) {
-      Alert.alert('Project', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not add project.',
+      });
+    }
+  };
+
+  const handleSaveEditProject = async () => {
+    if (!editingProj) return;
+    try {
+      setEditError(null);
+      await updateProject(editingProj.id, { name: editProjName, clientName: editProjClient });
+      setEditingProj(null);
+      setBanner({ tone: 'success', text: 'Project updated.' });
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not update project.');
     }
   };
 
@@ -105,22 +146,28 @@ export default function WorkScreen() {
       });
       setLogSummary('');
       setLogInvoiceDue('');
+      setBanner({ tone: 'success', text: 'Work log saved.' });
     } catch (err) {
-      Alert.alert('Work Log', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not save work log.',
+      });
     }
   };
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Office &amp; Projects</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Work</Text>
-        </View>
-      </View>
+      <AppHeader
+        subtitle="Office & Projects"
+        title={t('mod_work_title')}
+        backLabel={t('common_back')}
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
@@ -129,7 +176,7 @@ export default function WorkScreen() {
           [
             { key: 'projects', label: 'Projects & Timer' },
             { key: 'kanban', label: 'Kanban' },
-            { key: 'logs', label: 'Daily Logs & Bills' },
+            { key: 'logs', label: 'Daily Logs' },
           ] as const
         ).map((item) => {
           const active = tab === item.key;
@@ -163,7 +210,10 @@ export default function WorkScreen() {
               onChangeText={setProjName}
               placeholder="Project name"
               placeholderTextColor={colors.mute}
-              style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+              style={[
+                styles.input,
+                { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+              ]}
             />
             <View style={styles.inlineRow}>
               <TextInput
@@ -171,7 +221,10 @@ export default function WorkScreen() {
                 onChangeText={setClientName}
                 placeholder="Client / Team (optional)"
                 placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+                style={[
+                  styles.input,
+                  { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                ]}
               />
               <Pressable
                 onPress={() => void handleAddProject()}
@@ -182,61 +235,88 @@ export default function WorkScreen() {
             </View>
           </View>
 
-          {scopedProjects.map((proj) => {
-            const totalMins = sumProjectMinutes(timeEntries, proj.id);
-            const isTracking = activeTimer?.projectId === proj.id;
-            return (
-              <View
-                key={proj.id}
-                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
-              >
-                <View style={styles.rowBetween}>
-                  <View style={styles.flexOne}>
-                    <Text style={[styles.bodyStrong, { color: colors.ink }]}>{proj.name}</Text>
-                    <Text style={[styles.caption, { color: colors.mute }]}>
-                      {proj.clientName ?? 'Internal'} · {Math.floor(totalMins / 60)}h{' '}
-                      {totalMins % 60}m
-                    </Text>
+          {scopedProjects.length === 0 ? (
+            <EmptyState
+              icon={<Briefcase size={26} color={colors.accent} />}
+              title="No projects yet"
+              description="Add a client or internal project above to track status and work timer hours."
+            />
+          ) : (
+            scopedProjects.map((proj) => {
+              const totalMins = sumProjectMinutes(timeEntries, proj.id);
+              const isTracking = activeTimer?.projectId === proj.id;
+              return (
+                <View
+                  key={proj.id}
+                  style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
+                >
+                  <View style={styles.rowBetween}>
+                    <View style={styles.flexOne}>
+                      <Text style={[styles.bodyStrong, { color: colors.ink }]}>{proj.name}</Text>
+                      <Text style={[styles.caption, { color: colors.mute }]}>
+                        {proj.clientName ?? 'Internal'} · {Math.floor(totalMins / 60)}h{' '}
+                        {totalMins % 60}m
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => void cycleProjectStatus(proj.id)}
+                      style={[styles.statusBadge, { borderColor: colors.line }]}
+                    >
+                      <Text style={[styles.captionStrong, { color: colors.accent }]}>
+                        {proj.status.toUpperCase()}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setEditingProj(proj);
+                        setEditProjName(proj.name);
+                        setEditProjClient(proj.clientName ?? '');
+                        setEditError(null);
+                      }}
+                      hitSlop={8}
+                    >
+                      <Pencil size={15} color={colors.mute} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        setDeleteTarget({ kind: 'project', id: proj.id, label: proj.name })
+                      }
+                      hitSlop={8}
+                    >
+                      <Trash2 size={15} color={colors.bad} />
+                    </Pressable>
                   </View>
                   <Pressable
-                    onPress={() => void cycleProjectStatus(proj.id)}
-                    style={[styles.statusBadge, { borderColor: colors.line }]}
+                    onPress={() => {
+                      if (isTracking) {
+                        void stopWorkTimer();
+                      } else {
+                        void startWorkTimer(proj.id, proj.workspaceId);
+                      }
+                    }}
+                    style={[
+                      styles.timerBtn,
+                      { backgroundColor: isTracking ? colors.bad : colors.accentTint },
+                    ]}
                   >
-                    <Text style={[styles.captionStrong, { color: colors.accent }]}>
-                      {proj.status.toUpperCase()}
+                    {isTracking ? (
+                      <Square size={15} color={colors.onAccent} />
+                    ) : (
+                      <Play size={15} color={colors.accent} />
+                    )}
+                    <Text
+                      style={[
+                        styles.captionStrong,
+                        { color: isTracking ? colors.onAccent : colors.accent },
+                      ]}
+                    >
+                      {isTracking ? 'Stop Timer & Log Time' : 'Start Work Timer'}
                     </Text>
                   </Pressable>
                 </View>
-                <Pressable
-                  onPress={() => {
-                    if (isTracking) {
-                      void stopWorkTimer();
-                    } else {
-                      void startWorkTimer(proj.id, proj.workspaceId);
-                    }
-                  }}
-                  style={[
-                    styles.timerBtn,
-                    { backgroundColor: isTracking ? colors.bad : colors.accentTint },
-                  ]}
-                >
-                  {isTracking ? (
-                    <Square size={15} color={colors.onAccent} />
-                  ) : (
-                    <Play size={15} color={colors.accent} />
-                  )}
-                  <Text
-                    style={[
-                      styles.captionStrong,
-                      { color: isTracking ? colors.onAccent : colors.accent },
-                    ]}
-                  >
-                    {isTracking ? 'Stop Work Timer & Log' : 'Start Work Timer'}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          })}
+              );
+            })
+          )}
         </View>
       ) : null}
 
@@ -247,9 +327,12 @@ export default function WorkScreen() {
               <TextInput
                 value={kanbanTitle}
                 onChangeText={setKanbanTitle}
-                placeholder="Add Doing (High priority) work task..."
+                placeholder="Add priority work task..."
                 placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+                style={[
+                  styles.input,
+                  { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                ]}
               />
               <Pressable
                 onPress={() => {
@@ -286,16 +369,16 @@ export default function WorkScreen() {
             >
               <Text style={[styles.bodyStrong, { color: colors.ink }]}>{col.title}</Text>
               {col.items.length === 0 ? (
-                <Text style={[styles.caption, { color: colors.mute }]}>Empty</Text>
+                <Text style={[styles.caption, { color: colors.mute }]}>Nothing in this lane</Text>
               ) : (
-                col.items.map((t) => (
+                col.items.map((item) => (
                   <Pressable
-                    key={t.id}
-                    onPress={() => void toggleTaskDone(t.id)}
+                    key={item.id}
+                    onPress={() => void toggleTaskDone(item.id)}
                     style={[styles.kanbanItem, { borderColor: colors.line }]}
                   >
-                    <Text style={[styles.body, { color: colors.ink }]}>{t.title}</Text>
-                    <Check size={16} color={t.doneAt ? colors.ok : colors.mute} />
+                    <Text style={[styles.body, { color: colors.ink, flex: 1 }]}>{item.title}</Text>
+                    <Check size={16} color={item.doneAt ? colors.ok : colors.mute} />
                   </Pressable>
                 ))
               )}
@@ -310,10 +393,13 @@ export default function WorkScreen() {
             <TextInput
               value={logSummary}
               onChangeText={setLogSummary}
-              placeholder="Aaj kya deliver kiya (2-line work log)"
+              placeholder="Summary of today's deliverables..."
               placeholderTextColor={colors.mute}
               multiline
-              style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+              style={[
+                styles.input,
+                { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+              ]}
             />
             <View style={styles.inlineRow}>
               <TextInput
@@ -321,7 +407,10 @@ export default function WorkScreen() {
                 onChangeText={setLogInvoiceDue}
                 placeholder="Invoice due YYYY-MM-DD (optional)"
                 placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+                style={[
+                  styles.input,
+                  { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                ]}
               />
               <Pressable
                 onPress={() => void handleAddWorkLog()}
@@ -332,61 +421,108 @@ export default function WorkScreen() {
             </View>
           </View>
 
-          {scopedLogs.map((l) => (
-            <View
-              key={l.id}
-              style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
-            >
-              <Text style={[styles.caption, { color: colors.mute }]}>{l.date}</Text>
-              <Text style={[styles.bodyStrong, { color: colors.ink }]}>{l.summary}</Text>
-              {l.invoiceDueDate ? (
-                <Pressable onPress={() => void toggleInvoiceSettled(l.id)}>
-                  <Text
-                    style={[
-                      styles.captionStrong,
-                      { color: l.invoiceSettled ? colors.ok : colors.sun },
-                    ]}
+          {scopedLogs.length === 0 ? (
+            <EmptyState
+              icon={<FileText size={26} color={colors.accent} />}
+              title="No daily logs yet"
+              description="Log deliverables and track invoice due dates right here."
+            />
+          ) : (
+            scopedLogs.map((l) => (
+              <View
+                key={l.id}
+                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
+              >
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.caption, { color: colors.mute }]}>{l.date}</Text>
+                  <Pressable
+                    onPress={() =>
+                      setDeleteTarget({ kind: 'log', id: l.id, label: l.summary.slice(0, 32) })
+                    }
+                    hitSlop={8}
                   >
-                    Invoice due {l.invoiceDueDate} ·{' '}
-                    {l.invoiceSettled ? 'Settled ✓' : 'Pending (tap to settle)'}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
+                    <Trash2 size={15} color={colors.bad} />
+                  </Pressable>
+                </View>
+                <Text style={[styles.bodyStrong, { color: colors.ink }]}>{l.summary}</Text>
+                {l.invoiceDueDate ? (
+                  <Pressable onPress={() => void toggleInvoiceSettled(l.id)}>
+                    <Text
+                      style={[
+                        styles.captionStrong,
+                        { color: l.invoiceSettled ? colors.ok : colors.sun },
+                      ]}
+                    >
+                      Invoice due {l.invoiceDueDate} ·{' '}
+                      {l.invoiceSettled ? 'Settled' : 'Pending (tap to settle)'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))
+          )}
         </View>
       ) : null}
+
+      <FormSheet
+        visible={editingProj !== null}
+        title="Edit Project"
+        onClose={() => setEditingProj(null)}
+        errorText={editError}
+        onPrimaryPress={() => void handleSaveEditProject()}
+      >
+        <TextInput
+          value={editProjName}
+          onChangeText={setEditProjName}
+          placeholder="Project name"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={editProjClient}
+          onChangeText={setEditProjClient}
+          placeholder="Client / Team"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={deleteTarget !== null}
+        title={t('common_delete_title')}
+        message={deleteTarget ? `Remove "${deleteTarget.label}"?` : t('common_delete_body')}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          const tgt = deleteTarget;
+          setDeleteTarget(null);
+          if (!tgt) return;
+          if (tgt.kind === 'project') void deleteProject(tgt.id);
+          if (tgt.kind === 'log') void deleteWorkLog(tgt.id);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
   tabChip: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
-  stack: { gap: spacing.md, marginBottom: spacing.xl },
+  stack: { gap: spacing.sm, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -397,15 +533,15 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   input: {
     flex: 1,
-    minHeight: 40,
-    borderWidth: 1,
+    minHeight: 42,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   saveBtn: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -417,13 +553,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   statusBadge: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
   timerBtn: {
-    minHeight: 38,
+    minHeight: 40,
     borderRadius: radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,7 +570,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.xs + 2,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm,
   },
 });

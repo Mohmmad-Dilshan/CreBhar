@@ -1,10 +1,11 @@
-import { useRouter } from 'expo-router';
-import { ArrowLeft, Check, Play, Square, Timer } from 'lucide-react-native';
+import { Check, Play, Square, Timer } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ThemeButton } from '@/components/ThemeButton';
+import { AppHeader } from '@/components/ui';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatLocalDateKey } from '@/core/utils/date';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
@@ -26,7 +27,7 @@ const MODES: { mode: FocusMode; minutes: number; label: string }[] = [
 
 export default function FocusScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
   const activeTimer = useFocusStore((s) => s.activeTimer);
   const sessions = useFocusStore((s) => s.sessions);
   const startTimer = useFocusStore((s) => s.startTimer);
@@ -95,19 +96,12 @@ export default function FocusScreen() {
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.headerLeft}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Ek kaam, poora dhyaan</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Focus</Text>
-          <Text style={[styles.caption, { color: colors.mute }]}>
-            Aaj: {todayStats.completedCount} sessions · {todayStats.totalMinutes} min focused
-          </Text>
-        </View>
-        <ThemeButton />
-      </View>
+      <AppHeader
+        subtitle={`${todayStats.completedCount} sessions · ${todayStats.totalMinutes}m today`}
+        title={t('mod_focus_title')}
+        backLabel={t('common_back')}
+        rightSlot={<ThemeButton />}
+      />
 
       <View style={[styles.timerCard, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <View

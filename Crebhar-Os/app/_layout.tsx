@@ -13,6 +13,7 @@ import { AlarmGuideModal } from '@/components/AlarmGuideModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
+import { useI18nStore } from '@/core/i18n';
 import { useModuleTogglesStore } from '@/core/storage/moduleToggles';
 import { ThemeProvider, useTheme } from '@/core/theme';
 import { useAgentStore } from '@/features/agent';
@@ -45,6 +46,7 @@ function RootNavigator() {
   const hydrateNotes = useNotesStore((s) => s.hydrate);
   const hydrateChecklists = useChecklistsStore((s) => s.hydrate);
   const hydrateToggles = useModuleTogglesStore((s) => s.hydrate);
+  const hydrateI18n = useI18nStore((s) => s.hydrate);
   const hydrateFocus = useFocusStore((s) => s.hydrate);
   const hydrateHabits = useHabitsStore((s) => s.hydrate);
   const hydrateStudy = useStudyStore((s) => s.hydrate);
@@ -86,6 +88,7 @@ function RootNavigator() {
     void hydrateNotes();
     void hydrateChecklists();
     void hydrateToggles();
+    void hydrateI18n();
     void hydrateFocus();
     void hydrateHabits();
     void hydrateStudy();
@@ -107,6 +110,7 @@ function RootNavigator() {
     hydrateStudy,
     hydrateTasks,
     hydrateToggles,
+    hydrateI18n,
     hydrateTravel,
     hydrateWork,
     hydrateWorkspaces,

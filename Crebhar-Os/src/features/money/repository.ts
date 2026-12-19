@@ -179,6 +179,32 @@ export async function createAccountRecord(
   return mapAccount(inserted[0]);
 }
 
+export async function updateAccountRecord(
+  accountId: number,
+  patch: { name?: string; type?: AccountType; openingPaise?: number; archived?: boolean },
+  database?: CrebharDatabase
+): Promise<MoneyAccount | null> {
+  const db = database ?? (await getDb());
+  if (patch.name !== undefined) {
+    const cleanName = patch.name.trim();
+    if (!cleanName) throw new Error('Account name is required');
+    if (isForbiddenSecretKey(cleanName)) {
+      throw new Error('Security rule: PIN, CVV, OTP or bank login cannot be saved');
+    }
+  }
+  const updated = await db
+    .update(accounts)
+    .set({
+      ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+      ...(patch.type !== undefined ? { type: patch.type } : {}),
+      ...(patch.openingPaise !== undefined ? { openingPaise: Math.trunc(patch.openingPaise) } : {}),
+      ...(patch.archived !== undefined ? { archived: patch.archived } : {}),
+    })
+    .where(eq(accounts.id, accountId))
+    .returning();
+  return updated[0] ? mapAccount(updated[0]) : null;
+}
+
 export async function listTransactions(database?: CrebharDatabase): Promise<MoneyTransaction[]> {
   const db = database ?? (await getDb());
   const rows = await db
@@ -226,6 +252,36 @@ export async function markTransactionReimbursedRecord(
   const updated = await db
     .update(transactions)
     .set({ reimbursedAt })
+    .where(eq(transactions.id, txId))
+    .returning();
+  return updated[0] ? mapTransaction(updated[0]) : null;
+}
+
+export async function updateTransactionRecord(
+  txId: number,
+  patch: {
+    amountPaise?: number;
+    note?: string | null;
+    date?: string;
+    reimbursable?: boolean;
+  },
+  database?: CrebharDatabase
+): Promise<MoneyTransaction | null> {
+  const db = database ?? (await getDb());
+  if (
+    patch.amountPaise !== undefined &&
+    (!Number.isSafeInteger(patch.amountPaise) || patch.amountPaise <= 0)
+  ) {
+    throw new Error('Amount must be greater than zero');
+  }
+  const updated = await db
+    .update(transactions)
+    .set({
+      ...(patch.amountPaise !== undefined ? { amountPaise: Math.trunc(patch.amountPaise) } : {}),
+      ...(patch.note !== undefined ? { note: patch.note?.trim() || null } : {}),
+      ...(patch.date !== undefined ? { date: patch.date.trim() } : {}),
+      ...(patch.reimbursable !== undefined ? { reimbursable: patch.reimbursable } : {}),
+    })
     .where(eq(transactions.id, txId))
     .returning();
   return updated[0] ? mapTransaction(updated[0]) : null;
@@ -282,6 +338,14 @@ export async function upsertBudgetRecord(
   return mapBudget(inserted[0]);
 }
 
+export async function deleteBudgetRecord(
+  budgetId: number,
+  database?: CrebharDatabase
+): Promise<void> {
+  const db = database ?? (await getDb());
+  await db.delete(budgets).where(eq(budgets.id, budgetId));
+}
+
 export async function listBills(database?: CrebharDatabase): Promise<MoneyBill[]> {
   const db = database ?? (await getDb());
   const rows = await db.select().from(bills).orderBy(asc(bills.dueDay), asc(bills.id));
@@ -321,6 +385,28 @@ export async function markBillPaidRecord(
   const updated = await db
     .update(bills)
     .set({ lastPaidMonth: monthYYYYMM })
+    .where(eq(bills.id, billId))
+    .returning();
+  return updated[0] ? mapBill(updated[0]) : null;
+}
+
+export async function updateBillRecord(
+  billId: number,
+  patch: { name?: string; amountPaise?: number; dueDay?: number },
+  database?: CrebharDatabase
+): Promise<MoneyBill | null> {
+  const db = database ?? (await getDb());
+  const nextName = patch.name !== undefined ? patch.name.trim() : undefined;
+  if (nextName !== undefined && !nextName) throw new Error('Bill name is required');
+  const updated = await db
+    .update(bills)
+    .set({
+      ...(nextName !== undefined ? { name: nextName } : {}),
+      ...(patch.amountPaise !== undefined ? { amountPaise: Math.trunc(patch.amountPaise) } : {}),
+      ...(patch.dueDay !== undefined
+        ? { dueDay: Math.max(1, Math.min(31, Math.trunc(patch.dueDay))) }
+        : {}),
+    })
     .where(eq(bills.id, billId))
     .returning();
   return updated[0] ? mapBill(updated[0]) : null;
@@ -368,6 +454,26 @@ export async function settleLoanRecord(
 ): Promise<MoneyLoan | null> {
   const db = database ?? (await getDb());
   const updated = await db.update(loans).set({ settledOn }).where(eq(loans.id, loanId)).returning();
+  return updated[0] ? mapLoan(updated[0]) : null;
+}
+
+export async function updateLoanRecord(
+  loanId: number,
+  patch: { person?: string; amountPaise?: number; direction?: LoanDirection },
+  database?: CrebharDatabase
+): Promise<MoneyLoan | null> {
+  const db = database ?? (await getDb());
+  const nextPerson = patch.person !== undefined ? patch.person.trim() : undefined;
+  if (nextPerson !== undefined && !nextPerson) throw new Error('Person name is required');
+  const updated = await db
+    .update(loans)
+    .set({
+      ...(nextPerson !== undefined ? { person: nextPerson } : {}),
+      ...(patch.amountPaise !== undefined ? { amountPaise: Math.trunc(patch.amountPaise) } : {}),
+      ...(patch.direction !== undefined ? { direction: patch.direction } : {}),
+    })
+    .where(eq(loans.id, loanId))
+    .returning();
   return updated[0] ? mapLoan(updated[0]) : null;
 }
 

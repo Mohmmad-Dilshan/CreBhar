@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { Camera, ChevronLeft, FileText, Plus, Share2, Trash2, User } from 'lucide-react-native';
+import { Camera, FileText, Plus, Share2, Trash2, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet } from '@/components/ui';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import { createA4PdfFile, fileUriToDataUrl, shareLocalFile } from '@/core/utils/printPdf';
@@ -48,6 +49,7 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
   const [fieldKey, setFieldKey] = useState('');
   const [fieldVal, setFieldVal] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [pendingDeleteFieldId, setPendingDeleteFieldId] = useState<number | null>(null);
 
   const handlePickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -337,7 +339,7 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
               <Text style={[styles.fieldVal, { color: colors.ink }]}>{f.value}</Text>
             </View>
             <Pressable
-              onPress={() => void deleteField(f.id)}
+              onPress={() => setPendingDeleteFieldId(f.id)}
               accessibilityRole="button"
               style={styles.delBtn}
             >
@@ -370,13 +372,23 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
           <Text style={[styles.addFieldText, { color: colors.accent }]}>Custom field jodo</Text>
         </Pressable>
       </View>
+      <ConfirmSheet
+        visible={pendingDeleteFieldId !== null}
+        title="Remove Field"
+        message="Remove this custom field from your profile?"
+        onCancel={() => setPendingDeleteFieldId(null)}
+        onConfirm={() => {
+          if (pendingDeleteFieldId !== null) void deleteField(pendingDeleteFieldId);
+          setPendingDeleteFieldId(null);
+        }}
+      />
     </>
   );
 }
 
 export default function ProfileScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
   const profile = useProfileStore((s) => s.profile);
   const fields = useProfileStore((s) => s.fields);
   const hydrated = useProfileStore((s) => s.hydrated);
@@ -388,12 +400,7 @@ export default function ProfileScreen() {
 
   return (
     <ScreenContainer bottomInsetSpace={48}>
-      <Pressable onPress={() => router.back()} style={styles.backRow}>
-        <ChevronLeft size={20} color={colors.accent} />
-        <Text style={[styles.backText, { color: colors.accent }]}>More</Text>
-      </Pressable>
-
-      <Text style={[styles.title, { color: colors.ink }]}>Profile</Text>
+      <AppHeader title={t('mod_profile_title')} backLabel={t('tab_more')} />
 
       {!hydrated || !profile ? (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>

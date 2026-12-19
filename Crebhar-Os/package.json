@@ -1,6 +1,6 @@
 {
   "name": "crebhar-os",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@gorhom/bottom-sheet": "^5.2.14",

@@ -172,6 +172,18 @@ export async function updateTripStatusRecord(
   return upd[0] ? mapTrip(upd[0]) : null;
 }
 
+export async function deleteTripItemRecord(
+  itemId: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const del = await db
+    .delete(tripItems)
+    .where(eq(tripItems.id, itemId))
+    .returning({ id: tripItems.id });
+  return del.length > 0;
+}
+
 export async function deleteTripRecord(
   tripId: number,
   database?: CrebharDatabase

@@ -14,6 +14,10 @@ interface HomeState {
 
   hydrate: () => Promise<void>;
   addItem: (input: CreateHomeItemInput) => Promise<HomeItem>;
+  updateItem: (
+    id: number,
+    patch: { title?: string; quantityOrCadence?: string | null; dueDate?: string | null }
+  ) => Promise<void>;
   toggleDone: (id: number) => Promise<void>;
   linkDocument: (id: number, documentId: number | null) => Promise<void>;
   deleteItem: (id: number) => Promise<void>;
@@ -32,6 +36,11 @@ export const useHomeStore = create<HomeState>((set, get) => ({
     const created = await createHomeItemRecord(input);
     set((s) => ({ items: [created, ...s.items] }));
     return created;
+  },
+
+  updateItem: async (id, patch) => {
+    const upd = await updateHomeItemRecord(id, patch);
+    if (upd) set((s) => ({ items: s.items.map((i) => (i.id === id ? upd : i)) }));
   },
 
   toggleDone: async (id) => {

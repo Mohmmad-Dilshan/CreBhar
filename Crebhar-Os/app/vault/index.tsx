@@ -2,14 +2,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
   Camera,
-  ChevronLeft,
   FileText,
   Folder,
   FolderPlus,
@@ -26,6 +24,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, FormSheet } from '@/components/ui';
 import { VaultLockGate } from '@/components/VaultLockGate';
 import { classifyExpiryStatus, filterDocumentsByQuery } from '@/core/search';
 import { formatMaskedLast4 } from '@/core/security';
@@ -64,6 +63,11 @@ function VaultUnlockedContent() {
   const [addFolderOpen, setAddFolderOpen] = useState(false);
   const [addEduOpen, setAddEduOpen] = useState(false);
   const [viewingDoc, setViewingDoc] = useState<VaultDocument | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'doc' | 'edu' | 'page';
+    id: number;
+    label: string;
+  } | null>(null);
 
   // Add Document state
   const [docTitle, setDocTitle] = useState('');
@@ -239,47 +243,40 @@ function VaultUnlockedContent() {
 
   return (
     <ScreenContainer bottomInsetSpace={48}>
-      <View style={styles.topHeader}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <ChevronLeft size={20} color={colors.accent} />
-          <Text style={[styles.backText, { color: colors.accent }]}>More</Text>
-        </Pressable>
-
-        <View style={styles.headerBtns}>
-          <Pressable
-            onPress={() => router.push('/vault/print')}
-            style={[styles.lockBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Printer size={15} color={colors.accent} />
-            <Text style={[styles.lockBtnText, { color: colors.ink }]}>Print</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              void triggerLightHaptic();
-              lockVault();
-            }}
-            style={[styles.lockBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Lock size={15} color={colors.ink} />
-            <Text style={[styles.lockBtnText, { color: colors.ink }]}>Lock</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              setDocFolderId(selectedFolderId ?? folders[0]?.id ?? null);
-              setAddDocOpen(true);
-            }}
-            style={[styles.addBtn, { backgroundColor: colors.accent }]}
-          >
-            <Plus size={16} color={colors.onAccent} />
-            <Text style={[styles.addBtnText, { color: colors.onAccent }]}>Add Doc</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <Text style={[styles.title, { color: colors.ink }]}>Document Vault</Text>
-      <Text style={[styles.subTitle, { color: colors.mute }]}>
-        App-private storage · Screenshots blocked · Last 4 only
-      </Text>
+      <AppHeader
+        subtitle="Encrypted storage · Last 4 only"
+        title="Document Vault"
+        backLabel="More"
+        rightSlot={
+          <>
+            <Pressable
+              onPress={() => router.push('/vault/print')}
+              style={[styles.lockBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+            >
+              <Printer size={15} color={colors.accent} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                void triggerLightHaptic();
+                lockVault();
+              }}
+              style={[styles.lockBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+            >
+              <Lock size={15} color={colors.ink} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setDocFolderId(selectedFolderId ?? folders[0]?.id ?? null);
+                setAddDocOpen(true);
+              }}
+              style={[styles.addBtn, { backgroundColor: colors.accent }]}
+            >
+              <Plus size={16} color={colors.onAccent} />
+              <Text style={[styles.addBtnText, { color: colors.onAccent }]}>Add</Text>
+            </Pressable>
+          </>
+        }
+      />
 
       {error ? (
         <Pressable
@@ -570,7 +567,9 @@ function VaultUnlockedContent() {
                       </View>
 
                       <Pressable
-                        onPress={() => void deleteEducationEntry(entry.id)}
+                        onPress={() =>
+                          setDeleteTarget({ kind: 'edu', id: entry.id, label: entry.level })
+                        }
                         style={styles.delIconBtn}
                       >
                         <Trash2 size={16} color={colors.bad} />
@@ -584,276 +583,203 @@ function VaultUnlockedContent() {
         </>
       )}
 
-      {/* Add Document Modal */}
-      <Modal
+      <FormSheet
         visible={addDocOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddDocOpen(false)}
+        title="New Document"
+        onClose={() => setAddDocOpen(false)}
+        primaryLabel="Save"
+        onPrimaryPress={() => void handleCreateDoc()}
       >
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Naya Document</Text>
-              <Pressable onPress={() => setAddDocOpen(false)}>
-                <X size={20} color={colors.ink} />
-              </Pressable>
-            </View>
+        <TextInput
+          value={docTitle}
+          onChangeText={setDocTitle}
+          placeholder="Title (e.g. 12th Marksheet, PAN Card)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
 
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <TextInput
-                value={docTitle}
-                onChangeText={setDocTitle}
-                placeholder="Title (e.g. 12th Marksheet, PAN Card)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.folderStrip}
-              >
-                {folders.map((f) => {
-                  const active = (docFolderId ?? folders[0]?.id) === f.id;
-                  return (
-                    <Pressable
-                      key={f.id}
-                      onPress={() => setDocFolderId(f.id)}
-                      style={[
-                        styles.folderChip,
-                        {
-                          backgroundColor: active ? colors.accent : colors.bg,
-                          borderColor: colors.line,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '600' }}
-                      >
-                        {f.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              <TextInput
-                value={docType}
-                onChangeText={setDocType}
-                placeholder="Type (Identity / Marksheet / Bill)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={docIssuer}
-                onChangeText={setDocIssuer}
-                placeholder="Issuer (CBSE / UIDAI / RTO)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={docNumber}
-                onChangeText={setDocNumber}
-                placeholder="Last 4 chars only (automatic mask)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={docExpiry}
-                onChangeText={setDocExpiry}
-                placeholder="Expiry date YYYY-MM-DD (optional)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={docTags}
-                onChangeText={setDocTags}
-                placeholder="Tags (comma separated)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-
-              <View style={styles.pickerActions}>
-                <Pressable
-                  onPress={() => void pickFromCamera((p) => setDocPages((prev) => [...prev, p]))}
-                  style={[styles.pickBtn, { backgroundColor: colors.bg }]}
-                >
-                  <Camera size={16} color={colors.accent} />
-                  <Text style={[styles.pickBtnText, { color: colors.ink }]}>Scan</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() =>
-                    void pickFromGallery((ps) => setDocPages((prev) => [...prev, ...ps]))
-                  }
-                  style={[styles.pickBtn, { backgroundColor: colors.bg }]}
-                >
-                  <ImageIcon size={16} color={colors.accent} />
-                  <Text style={[styles.pickBtnText, { color: colors.ink }]}>Gallery</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void pickPdfOrDoc((ps) => setDocPages((prev) => [...prev, ...ps]))}
-                  style={[styles.pickBtn, { backgroundColor: colors.bg }]}
-                >
-                  <FileText size={16} color={colors.accent} />
-                  <Text style={[styles.pickBtnText, { color: colors.ink }]}>PDF</Text>
-                </Pressable>
-              </View>
-
-              {docPages.length > 0 ? (
-                <Text style={[styles.pagesInfo, { color: colors.ok }]}>
-                  {docPages.length} page(s) selected — private vault me copy honge
-                </Text>
-              ) : null}
-
-              <Pressable onPress={() => void handleCreateDoc()} style={styles.saveWrap}>
-                <LinearGradient
-                  colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveBtn}
-                >
-                  <Text style={[styles.saveText, { color: colors.onAccent }]}>
-                    Document Save Karo
-                  </Text>
-                </LinearGradient>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Add Folder / Subfolder Modal */}
-      <Modal
-        visible={addFolderOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAddFolderOpen(false)}
-      >
-        <View style={[styles.modalBackdropCenter, { backgroundColor: colors.veil }]}>
-          <View style={[styles.centerCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>
-              {selectedFolderId ? 'Naya Subfolder' : 'Naya Folder'}
-            </Text>
-            <TextInput
-              value={newFolderName}
-              onChangeText={setNewFolderName}
-              placeholder="Folder naam"
-              placeholderTextColor={colors.mute}
-              style={[inputStyle, { marginTop: spacing.md }]}
-            />
-            <View style={styles.modalRowBtns}>
-              <Pressable onPress={() => setAddFolderOpen(false)} style={styles.cancelLink}>
-                <Text style={{ color: colors.mute, fontWeight: '600' }}>Cancel</Text>
-              </Pressable>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.folderStrip}
+        >
+          {folders.map((f) => {
+            const active = (docFolderId ?? folders[0]?.id) === f.id;
+            return (
               <Pressable
-                onPress={() => void handleCreateFolder()}
-                style={[styles.confirmSmallBtn, { backgroundColor: colors.accent }]}
+                key={f.id}
+                onPress={() => setDocFolderId(f.id)}
+                style={[
+                  styles.folderChip,
+                  {
+                    backgroundColor: active ? colors.accent : colors.bg,
+                    borderColor: colors.line,
+                  },
+                ]}
               >
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Banao</Text>
+                <Text style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '600' }}>
+                  {f.name}
+                </Text>
               </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+            );
+          })}
+        </ScrollView>
 
-      {/* Add Education Modal */}
-      <Modal
-        visible={addEduOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddEduOpen(false)}
+        <TextInput
+          value={docType}
+          onChangeText={setDocType}
+          placeholder="Type (Identity / Marksheet / Bill)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={docIssuer}
+          onChangeText={setDocIssuer}
+          placeholder="Issuer (CBSE / UIDAI / RTO)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={docNumber}
+          onChangeText={setDocNumber}
+          placeholder="Last 4 chars only (auto-masked)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={docExpiry}
+          onChangeText={setDocExpiry}
+          placeholder="Expiry date YYYY-MM-DD (optional)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={docTags}
+          onChangeText={setDocTags}
+          placeholder="Tags (comma separated)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+
+        <View style={styles.pickerActions}>
+          <Pressable
+            onPress={() => void pickFromCamera((p) => setDocPages((prev) => [...prev, p]))}
+            style={[styles.pickBtn, { backgroundColor: colors.bg }]}
+          >
+            <Camera size={16} color={colors.accent} />
+            <Text style={[styles.pickBtnText, { color: colors.ink }]}>Scan</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void pickFromGallery((ps) => setDocPages((prev) => [...prev, ...ps]))}
+            style={[styles.pickBtn, { backgroundColor: colors.bg }]}
+          >
+            <ImageIcon size={16} color={colors.accent} />
+            <Text style={[styles.pickBtnText, { color: colors.ink }]}>Gallery</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void pickPdfOrDoc((ps) => setDocPages((prev) => [...prev, ...ps]))}
+            style={[styles.pickBtn, { backgroundColor: colors.bg }]}
+          >
+            <FileText size={16} color={colors.accent} />
+            <Text style={[styles.pickBtnText, { color: colors.ink }]}>PDF</Text>
+          </Pressable>
+        </View>
+
+        {docPages.length > 0 ? (
+          <Text style={[styles.pagesInfo, { color: colors.ok }]}>
+            {docPages.length} page(s) selected — stored privately
+          </Text>
+        ) : null}
+      </FormSheet>
+
+      <FormSheet
+        visible={addFolderOpen}
+        title={selectedFolderId ? 'New Subfolder' : 'New Folder'}
+        onClose={() => setAddFolderOpen(false)}
+        primaryLabel="Create"
+        onPrimaryPress={() => void handleCreateFolder()}
       >
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Education Add Karo</Text>
-              <Pressable onPress={() => setAddEduOpen(false)}>
-                <X size={20} color={colors.ink} />
-              </Pressable>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <TextInput
-                value={eduLevel}
-                onChangeText={setEduLevel}
-                placeholder="Level (10th / 12th / BCA)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={eduInstitute}
-                onChangeText={setEduInstitute}
-                placeholder="School / College naam"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={eduBoard}
-                onChangeText={setEduBoard}
-                placeholder="Board / University"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={eduYear}
-                onChangeText={setEduYear}
-                placeholder="Passing year (e.g. 2026)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={eduScore}
-                onChangeText={setEduScore}
-                placeholder="Score (% ya CGPA)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
+        <TextInput
+          value={newFolderName}
+          onChangeText={setNewFolderName}
+          placeholder="Folder name"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+      </FormSheet>
 
-              {documents.length > 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.folderStrip}
-                >
-                  {documents.map((d) => {
-                    const active = eduLinkedDocId === d.id;
-                    return (
-                      <Pressable
-                        key={d.id}
-                        onPress={() => setEduLinkedDocId(active ? null : d.id)}
-                        style={[
-                          styles.folderChip,
-                          {
-                            backgroundColor: active ? colors.accent : colors.bg,
-                            borderColor: colors.line,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{ color: active ? colors.onAccent : colors.ink, fontSize: 13 }}
-                        >
-                          {d.title}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              ) : null}
+      <FormSheet
+        visible={addEduOpen}
+        title="Add Education"
+        onClose={() => setAddEduOpen(false)}
+        primaryLabel="Save"
+        onPrimaryPress={() => void handleCreateEdu()}
+      >
+        <TextInput
+          value={eduLevel}
+          onChangeText={setEduLevel}
+          placeholder="Level (10th / 12th / BCA)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={eduInstitute}
+          onChangeText={setEduInstitute}
+          placeholder="School / College name"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={eduBoard}
+          onChangeText={setEduBoard}
+          placeholder="Board / University"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={eduYear}
+          onChangeText={setEduYear}
+          placeholder="Passing year (e.g. 2026)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={eduScore}
+          onChangeText={setEduScore}
+          placeholder="Score (% or CGPA)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
 
-              <Pressable onPress={() => void handleCreateEdu()} style={styles.saveWrap}>
-                <LinearGradient
-                  colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveBtn}
+        {documents.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.folderStrip}
+          >
+            {documents.map((d) => {
+              const active = eduLinkedDocId === d.id;
+              return (
+                <Pressable
+                  key={d.id}
+                  onPress={() => setEduLinkedDocId(active ? null : d.id)}
+                  style={[
+                    styles.folderChip,
+                    {
+                      backgroundColor: active ? colors.accent : colors.bg,
+                      borderColor: colors.line,
+                    },
+                  ]}
                 >
-                  <Text style={[styles.saveText, { color: colors.onAccent }]}>Save Education</Text>
-                </LinearGradient>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+                  <Text style={{ color: active ? colors.onAccent : colors.ink, fontSize: 13 }}>
+                    {d.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+      </FormSheet>
 
       {/* Multi-Page Document Viewer Modal */}
       <Modal
@@ -887,9 +813,7 @@ function VaultUnlockedContent() {
                 </Pressable>
                 <Pressable
                   onPress={() => {
-                    const id = viewingDoc.id;
-                    setViewingDoc(null);
-                    void deleteDocument(id);
+                    setDeleteTarget({ kind: 'doc', id: viewingDoc.id, label: viewingDoc.title });
                   }}
                   style={styles.delIconBtn}
                 >
@@ -937,7 +861,13 @@ function VaultUnlockedContent() {
                               />
                             </Pressable>
                             <Pressable
-                              onPress={() => void removeDocumentPage(page.id)}
+                              onPress={() =>
+                                setDeleteTarget({
+                                  kind: 'page',
+                                  id: page.id,
+                                  label: `Page ${index + 1}`,
+                                })
+                              }
                               style={styles.pageActBtn}
                             >
                               <Trash2 size={15} color={colors.bad} />
@@ -1000,6 +930,28 @@ function VaultUnlockedContent() {
           </View>
         ) : null}
       </Modal>
+
+      <ConfirmSheet
+        visible={deleteTarget !== null}
+        title="Confirm Delete"
+        message={
+          deleteTarget ? `Remove "${deleteTarget.label}" from Vault?` : 'Remove permanently?'
+        }
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          const tgt = deleteTarget;
+          setDeleteTarget(null);
+          if (!tgt) return;
+          if (tgt.kind === 'doc') {
+            setViewingDoc(null);
+            void deleteDocument(tgt.id);
+          } else if (tgt.kind === 'edu') {
+            void deleteEducationEntry(tgt.id);
+          } else if (tgt.kind === 'page') {
+            void removeDocumentPage(tgt.id);
+          }
+        }}
+      />
     </ScreenContainer>
   );
 }

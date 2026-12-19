@@ -1,25 +1,18 @@
-import { useRouter } from 'expo-router';
-import { ArrowLeft, CheckCircle2, Circle, Plus, Target, Trash2 } from 'lucide-react-native';
+import { CheckCircle2, Circle, Pencil, Plus, Target, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import {
   computeGoalProgress,
   filterGoalsByWorkspaces,
   useGoalsStore,
+  type Goal,
   type GoalStatus,
 } from '@/features/goals';
 import { useTasksStore } from '@/features/tasks';
@@ -27,10 +20,11 @@ import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 export default function GoalsScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
   const goals = useGoalsStore((s) => s.goals);
   const milestones = useGoalsStore((s) => s.milestones);
   const addGoal = useGoalsStore((s) => s.addGoal);
+  const updateGoal = useGoalsStore((s) => s.updateGoal);
   const setGoalValue = useGoalsStore((s) => s.setGoalValue);
   const setGoalStatus = useGoalsStore((s) => s.setGoalStatus);
   const deleteGoal = useGoalsStore((s) => s.deleteGoal);
@@ -43,14 +37,19 @@ export default function GoalsScreen() {
   const workspaces = useWorkspacesStore((s) => s.workspaces);
   const selectedWorkspaceId = useWorkspacesStore((s) => s.selectedWorkspaceId);
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [unit, setUnit] = useState('%');
   const [targetStr, setTargetStr] = useState('100');
   const [deadline, setDeadline] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [milestoneInputs, setMilestoneInputs] = useState<Record<number, string>>({});
   const [taskInputs, setTaskInputs] = useState<Record<number, string>>({});
+  const [pendingDeleteGoalId, setPendingDeleteGoalId] = useState<number | null>(null);
+  const [pendingDeleteMilestoneId, setPendingDeleteMilestoneId] = useState<number | null>(null);
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -67,25 +66,57 @@ export default function GoalsScreen() {
     [expandedIds, goals]
   );
 
-  const handleCreateGoal = async () => {
+  const openCreate = () => {
+    setEditingGoalId(null);
+    setTitle('');
+    setDescription('');
+    setUnit('%');
+    setTargetStr('100');
+    setDeadline('');
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (goal: Goal) => {
+    setEditingGoalId(goal.id);
+    setTitle(goal.title);
+    setDescription(goal.description ?? '');
+    setUnit(goal.unit);
+    setTargetStr(String(goal.targetValue));
+    setDeadline(goal.deadline ?? '');
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const handleSaveGoal = async () => {
     try {
+      setFormError(null);
       const targetValue = Number(targetStr);
-      await addGoal({
-        workspaceId: activeWriteWsId,
-        title,
-        description,
-        unit: unit.trim() || '%',
-        targetValue:
-          Number.isFinite(targetValue) && targetValue > 0 ? Math.round(targetValue) : 100,
-        deadline: deadline.trim() ? deadline.trim() : null,
-      });
-      setTitle('');
-      setDescription('');
-      setTargetStr('100');
-      setDeadline('');
-      setCreateOpen(false);
+      const safeTarget =
+        Number.isFinite(targetValue) && targetValue > 0 ? Math.round(targetValue) : 100;
+      if (editingGoalId !== null) {
+        await updateGoal(editingGoalId, {
+          title,
+          description,
+          unit: unit.trim() || '%',
+          targetValue: safeTarget,
+          deadline: deadline.trim() ? deadline.trim() : null,
+        });
+        setBanner({ tone: 'success', text: 'Goal updated.' });
+      } else {
+        await addGoal({
+          workspaceId: activeWriteWsId,
+          title,
+          description,
+          unit: unit.trim() || '%',
+          targetValue: safeTarget,
+          deadline: deadline.trim() ? deadline.trim() : null,
+        });
+        setBanner({ tone: 'success', text: 'Goal created.' });
+      }
+      setFormOpen(false);
     } catch (err) {
-      Alert.alert('Goal', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setFormError(err instanceof Error ? err.message : 'Could not save goal.');
     }
   };
 
@@ -116,47 +147,50 @@ export default function GoalsScreen() {
       module: 'goals',
     });
     setTaskInputs((prev) => ({ ...prev, [goalId]: '' }));
+    setBanner({ tone: 'success', text: 'Task linked and added to Today.' });
   };
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Long-term focus</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Goals</Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            void triggerLightHaptic();
-            setCreateOpen(true);
-          }}
-          style={[styles.addBtn, { backgroundColor: colors.accent }]}
-        >
-          <Plus size={18} color={colors.onAccent} />
-          <Text style={[styles.btnText, { color: colors.onAccent }]}>Naya Goal</Text>
-        </Pressable>
-      </View>
+      <AppHeader
+        subtitle="Long-term focus"
+        title={t('mod_goals_title')}
+        backLabel={t('common_back')}
+        rightSlot={
+          <Pressable
+            onPress={() => {
+              void triggerLightHaptic();
+              openCreate();
+            }}
+            style={[styles.addBtn, { backgroundColor: colors.accent }]}
+          >
+            <Plus size={18} color={colors.onAccent} />
+          </Pressable>
+        }
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
       {scopedGoals.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-          <Target size={28} color={colors.accent} />
-          <Text style={[styles.cardTitle, { color: colors.ink }]}>Apna pehla Goal set karo</Text>
-          <Text style={[styles.body, { color: colors.mute }]}>
-            Target number (e.g. 12 books, 100%, ₹50000), chhote milestones aur daily tasks link
-            karo.
-          </Text>
-        </View>
+        <EmptyState
+          icon={<Target size={26} color={colors.accent} />}
+          title="Set your first goal"
+          description="Track numeric targets (books, savings, hours) with milestones and linked daily tasks."
+          ctaLabel="New Goal"
+          onCtaPress={openCreate}
+        />
       ) : (
         <View style={styles.stack}>
           {scopedGoals.map((goal) => {
             const gMilestones = milestones.filter((m) => m.goalId === goal.id);
-            const linkedTasks = tasks.filter((t) => t.goalId === goal.id);
-            const doneTasks = linkedTasks.filter((t) => t.doneAt !== null).length;
+            const linkedTasks = tasks.filter((item) => item.goalId === goal.id);
+            const doneTasks = linkedTasks.filter((item) => item.doneAt !== null).length;
             const summary = computeGoalProgress(goal, gMilestones, linkedTasks.length, doneTasks);
 
             return (
@@ -217,16 +251,13 @@ export default function GoalsScreen() {
                       <Text style={[styles.bodyStrong, { color: colors.ink }]}>+</Text>
                     </Pressable>
                     <Pressable
-                      onPress={() =>
-                        Alert.alert('Delete Goal', `"${goal.title}" delete karein?`, [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Delete',
-                            style: 'destructive',
-                            onPress: () => void deleteGoal(goal.id),
-                          },
-                        ])
-                      }
+                      onPress={() => openEdit(goal)}
+                      style={[styles.stepBtn, { borderColor: colors.line }]}
+                    >
+                      <Pencil size={13} color={colors.accent} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setPendingDeleteGoalId(goal.id)}
                       style={[styles.stepBtn, { borderColor: colors.line }]}
                     >
                       <Trash2 size={14} color={colors.bad} />
@@ -234,7 +265,6 @@ export default function GoalsScreen() {
                   </View>
                 </View>
 
-                {/* Milestones Section */}
                 <Text style={[styles.captionStrong, { color: colors.mute }]}>
                   Milestones ({summary.doneMilestones}/{summary.totalMilestones}) · Linked Tasks (
                   {summary.linkedTasksDone}/{summary.linkedTasksTotal})
@@ -263,7 +293,7 @@ export default function GoalsScreen() {
                         {m.title}
                       </Text>
                     </Pressable>
-                    <Pressable onPress={() => void deleteMilestone(m.id)} hitSlop={8}>
+                    <Pressable onPress={() => setPendingDeleteMilestoneId(m.id)} hitSlop={8}>
                       <Trash2 size={14} color={colors.mute} />
                     </Pressable>
                   </View>
@@ -277,7 +307,10 @@ export default function GoalsScreen() {
                     }
                     placeholder="Add milestone..."
                     placeholderTextColor={colors.mute}
-                    style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
+                    style={[
+                      styles.inlineInput,
+                      { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                    ]}
                   />
                   <Pressable
                     onPress={() => void handleAddMilestone(goal.id)}
@@ -291,9 +324,12 @@ export default function GoalsScreen() {
                   <TextInput
                     value={taskInputs[goal.id] ?? ''}
                     onChangeText={(txt) => setTaskInputs((prev) => ({ ...prev, [goal.id]: txt }))}
-                    placeholder="Link Aaj task to goal..."
+                    placeholder="Link Today task..."
                     placeholderTextColor={colors.mute}
-                    style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
+                    style={[
+                      styles.inlineInput,
+                      { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                    ]}
                   />
                   <Pressable
                     onPress={() => void handleAddLinkedTask(goal.id, goal.workspaceId)}
@@ -308,101 +344,106 @@ export default function GoalsScreen() {
         </View>
       )}
 
-      {/* Create Goal Modal */}
-      <Modal visible={createOpen} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Naya Goal</Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Goal title (e.g. DSA 150 questions, Emergency Fund)"
-                placeholderTextColor={colors.mute}
-                style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Why / Details (optional)"
-                placeholderTextColor={colors.mute}
-                style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <View style={styles.inlineRow}>
-                <TextInput
-                  value={targetStr}
-                  onChangeText={setTargetStr}
-                  keyboardType="numeric"
-                  placeholder="Target (e.g. 100)"
-                  placeholderTextColor={colors.mute}
-                  style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
-                />
-                <TextInput
-                  value={unit}
-                  onChangeText={setUnit}
-                  placeholder="Unit (%, books, km)"
-                  placeholderTextColor={colors.mute}
-                  style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
-                />
-              </View>
-              <TextInput
-                value={deadline}
-                onChangeText={setDeadline}
-                placeholder="Deadline YYYY-MM-DD (optional)"
-                placeholderTextColor={colors.mute}
-                style={[styles.inlineInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-            </ScrollView>
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setCreateOpen(false)} style={styles.backBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleCreateGoal()}
-                style={[styles.addBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.btnText, { color: colors.onAccent }]}>Save Goal</Text>
-              </Pressable>
-            </View>
-          </View>
+      <FormSheet
+        visible={formOpen}
+        title={editingGoalId !== null ? 'Edit Goal' : 'New Goal'}
+        onClose={() => setFormOpen(false)}
+        errorText={formError}
+        onPrimaryPress={() => void handleSaveGoal()}
+      >
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Goal title"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inlineInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={description}
+          onChangeText={setDescription}
+          placeholder="Description (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inlineInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <View style={styles.inlineRow}>
+          <TextInput
+            value={targetStr}
+            onChangeText={setTargetStr}
+            keyboardType="numeric"
+            placeholder="Target (e.g. 100)"
+            placeholderTextColor={colors.mute}
+            style={[
+              styles.inlineInput,
+              { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+            ]}
+          />
+          <TextInput
+            value={unit}
+            onChangeText={setUnit}
+            placeholder="Unit (%, books, km)"
+            placeholderTextColor={colors.mute}
+            style={[
+              styles.inlineInput,
+              { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+            ]}
+          />
         </View>
-      </Modal>
+        <TextInput
+          value={deadline}
+          onChangeText={setDeadline}
+          placeholder="Deadline YYYY-MM-DD (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inlineInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteGoalId !== null}
+        title={t('common_delete_title')}
+        message="This goal and its milestones will be permanently removed."
+        onCancel={() => setPendingDeleteGoalId(null)}
+        onConfirm={() => {
+          if (pendingDeleteGoalId !== null) void deleteGoal(pendingDeleteGoalId);
+          setPendingDeleteGoalId(null);
+        }}
+      />
+
+      <ConfirmSheet
+        visible={pendingDeleteMilestoneId !== null}
+        title="Delete Milestone"
+        message={t('common_delete_body')}
+        onCancel={() => setPendingDeleteMilestoneId(null)}
+        onConfirm={() => {
+          if (pendingDeleteMilestoneId !== null) void deleteMilestone(pendingDeleteMilestoneId);
+          setPendingDeleteMilestoneId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
+  flexOne: { flex: 1 },
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
-  addBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  btnText: { ...typography.bodyStrong },
-  stack: { gap: spacing.md, marginBottom: spacing.xl },
-  stackSm: { gap: spacing.sm },
+  stack: { gap: spacing.sm, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -412,7 +453,7 @@ const styles = StyleSheet.create({
   caption: { ...typography.caption },
   captionStrong: { ...typography.caption, fontWeight: '600' },
   statusBadge: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
@@ -430,7 +471,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -444,31 +485,17 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   inlineInput: {
     flex: 1,
-    minHeight: 40,
-    borderWidth: 1,
+    minHeight: 42,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   inlineBtn: {
-    minHeight: 40,
+    minHeight: 42,
     paddingHorizontal: spacing.md,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
-    maxHeight: '80%',
-  },
-  modalScroll: { maxHeight: 340 },
 });

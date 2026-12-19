@@ -1,19 +1,11 @@
-import { useRouter } from 'expo-router';
-import { ArrowLeft, CheckSquare, Lightbulb, Plus, Target, Trash2 } from 'lucide-react-native';
+import { CheckSquare, Lightbulb, Pencil, Plus, Target, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import { useGoalsStore } from '@/features/goals';
@@ -34,9 +26,10 @@ type FilterVerdict = 'all' | IdeaVerdict;
 
 export default function IdeasScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
   const ideas = useIdeasStore((s) => s.ideas);
   const addIdea = useIdeasStore((s) => s.addIdea);
+  const updateIdea = useIdeasStore((s) => s.updateIdea);
   const setVerdictOverride = useIdeasStore((s) => s.setVerdictOverride);
   const setIdeaStatus = useIdeasStore((s) => s.setIdeaStatus);
   const deleteIdea = useIdeasStore((s) => s.deleteIdea);
@@ -48,6 +41,7 @@ export default function IdeasScreen() {
 
   const [filter, setFilter] = useState<FilterVerdict>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingIdeaId, setEditingIdeaId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [problem, setProblem] = useState('');
   const [audience, setAudience] = useState('');
@@ -56,6 +50,9 @@ export default function IdeasScreen() {
   const [cost, setCost] = useState(1);
   const [speed, setSpeed] = useState(4);
   const [fit, setFit] = useState(4);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -78,25 +75,66 @@ export default function IdeasScreen() {
     return wsFiltered.filter((i) => getEffectiveIdeaVerdict(i) === filter);
   }, [expandedIds, filter, ideas]);
 
+  const openCreate = () => {
+    setEditingIdeaId(null);
+    setTitle('');
+    setProblem('');
+    setAudience('');
+    setImpact(4);
+    setEffort(2);
+    setCost(1);
+    setSpeed(4);
+    setFit(4);
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (idea: Idea) => {
+    setEditingIdeaId(idea.id);
+    setTitle(idea.title);
+    setProblem(idea.problem ?? '');
+    setAudience(idea.audience ?? '');
+    setImpact(idea.impact);
+    setEffort(idea.effort);
+    setCost(idea.cost);
+    setSpeed(idea.speed);
+    setFit(idea.fit);
+    setFormError(null);
+    setModalOpen(true);
+  };
+
   const handleSave = async () => {
     try {
-      await addIdea({
-        workspaceId: activeWriteWsId,
-        title,
-        problem,
-        audience,
-        impact,
-        effort,
-        cost,
-        speed,
-        fit,
-      });
-      setTitle('');
-      setProblem('');
-      setAudience('');
+      setFormError(null);
+      if (editingIdeaId !== null) {
+        await updateIdea(editingIdeaId, {
+          title,
+          problem,
+          audience,
+          impact,
+          effort,
+          cost,
+          speed,
+          fit,
+        });
+        setBanner({ tone: 'success', text: 'Idea updated and re-scored.' });
+      } else {
+        await addIdea({
+          workspaceId: activeWriteWsId,
+          title,
+          problem,
+          audience,
+          impact,
+          effort,
+          cost,
+          speed,
+          fit,
+        });
+        setBanner({ tone: 'success', text: 'Idea saved.' });
+      }
       setModalOpen(false);
     } catch (err) {
-      Alert.alert('Idea Bank', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setFormError(err instanceof Error ? err.message : 'Could not save idea.');
     }
   };
 
@@ -109,7 +147,7 @@ export default function IdeasScreen() {
       targetValue: 100,
     });
     await setIdeaStatus(idea.id, 'building');
-    Alert.alert('Converted', `"${idea.title}" Goals me add ho gaya!`);
+    setBanner({ tone: 'success', text: `"${idea.title}" added to Goals.` });
   };
 
   const handleConvertToTask = async (idea: Idea) => {
@@ -123,7 +161,7 @@ export default function IdeasScreen() {
       workspaceId: idea.workspaceId,
       module: 'ideas',
     });
-    Alert.alert('Converted', `"${idea.title}" Aaj ke task me add ho gaya!`);
+    setBanner({ tone: 'success', text: `"${idea.title}" added to Today.` });
   };
 
   const verdictColor = (v: IdeaVerdict): string => {
@@ -134,32 +172,35 @@ export default function IdeasScreen() {
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Startup & Content Filter</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Idea Bank</Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            void triggerLightHaptic();
-            setModalOpen(true);
-          }}
-          style={[styles.addBtn, { backgroundColor: colors.accent }]}
-        >
-          <Plus size={18} color={colors.onAccent} />
-          <Text style={[styles.btnText, { color: colors.onAccent }]}>Add</Text>
-        </Pressable>
-      </View>
+      <AppHeader
+        subtitle="Scoring Matrix"
+        title={t('mod_ideas_title')}
+        backLabel={t('common_back')}
+        rightSlot={
+          <Pressable
+            onPress={() => {
+              void triggerLightHaptic();
+              openCreate();
+            }}
+            style={[styles.addBtn, { backgroundColor: colors.accent }]}
+          >
+            <Plus size={18} color={colors.onAccent} />
+          </Pressable>
+        }
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
       <View style={styles.filterRow}>
         {(
           [
-            { key: 'all', label: 'All' },
+            { key: 'all', label: t('common_all') },
             { key: 'build_now', label: 'Build now' },
             { key: 'later', label: 'Later' },
             { key: 'park', label: 'Park' },
@@ -189,14 +230,13 @@ export default function IdeasScreen() {
       </View>
 
       {scopedIdeas.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-          <Lightbulb size={28} color={colors.accent} />
-          <Text style={[styles.cardTitle, { color: colors.ink }]}>Koi Idea scored nahi</Text>
-          <Text style={[styles.body, { color: colors.mute }]}>
-            Impact, Effort, Cost, Speed aur Fit score karo — instant Build Now / Later / Park
-            verdict milega.
-          </Text>
-        </View>
+        <EmptyState
+          icon={<Lightbulb size={26} color={colors.sun} />}
+          title="No scored ideas yet"
+          description="Score Impact, Effort, Cost, Speed, and Fit to get an instant Build Now, Later, or Park verdict."
+          ctaLabel="Add Idea"
+          onCtaPress={openCreate}
+        />
       ) : (
         <View style={styles.stack}>
           {scopedIdeas.map((idea) => {
@@ -239,25 +279,36 @@ export default function IdeasScreen() {
 
                 <View style={styles.rowGapWrap}>
                   <Pressable
+                    onPress={() => openEdit(idea)}
+                    style={[styles.actionBtn, { borderColor: colors.line }]}
+                  >
+                    <Pencil size={13} color={colors.accent} />
+                    <Text style={[styles.captionStrong, { color: colors.ink }]}>
+                      {t('common_edit')}
+                    </Text>
+                  </Pressable>
+                  <Pressable
                     onPress={() => void handleConvertToGoal(idea)}
                     style={[styles.actionBtn, { borderColor: colors.line }]}
                   >
-                    <Target size={14} color={colors.accent} />
+                    <Target size={13} color={colors.accent} />
                     <Text style={[styles.captionStrong, { color: colors.ink }]}>To Goal</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => void handleConvertToTask(idea)}
                     style={[styles.actionBtn, { borderColor: colors.line }]}
                   >
-                    <CheckSquare size={14} color={colors.accent} />
+                    <CheckSquare size={13} color={colors.accent} />
                     <Text style={[styles.captionStrong, { color: colors.ink }]}>To Task</Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => void deleteIdea(idea.id)}
+                    onPress={() => setPendingDeleteId(idea.id)}
                     style={[styles.actionBtn, { borderColor: colors.line }]}
                   >
-                    <Trash2 size={14} color={colors.bad} />
-                    <Text style={[styles.captionStrong, { color: colors.bad }]}>Delete</Text>
+                    <Trash2 size={13} color={colors.bad} />
+                    <Text style={[styles.captionStrong, { color: colors.bad }]}>
+                      {t('common_delete')}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -266,140 +317,128 @@ export default function IdeasScreen() {
         </View>
       )}
 
-      {/* Add Idea Modal */}
-      <Modal visible={modalOpen} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <View style={styles.rowBetween}>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Score New Idea</Text>
-              <Text style={[styles.bodyStrong, { color: verdictColor(liveScore.verdict) }]}>
-                {liveScore.score}/100 · {formatVerdictLabel(liveScore.verdict)}
-              </Text>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Idea title"
-                placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={problem}
-                onChangeText={setProblem}
-                placeholder="Problem solved (optional)"
-                placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={audience}
-                onChangeText={setAudience}
-                placeholder="Target audience (optional)"
-                placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
-              />
+      <FormSheet
+        visible={modalOpen}
+        title={
+          editingIdeaId !== null
+            ? `Edit Idea · ${liveScore.score}/100`
+            : `New Idea · ${liveScore.score}/100`
+        }
+        onClose={() => setModalOpen(false)}
+        errorText={formError}
+        onPrimaryPress={() => void handleSave()}
+      >
+        <Text style={[styles.captionStrong, { color: verdictColor(liveScore.verdict) }]}>
+          Verdict: {formatVerdictLabel(liveScore.verdict)}
+        </Text>
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Idea title"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={problem}
+          onChangeText={setProblem}
+          placeholder="Problem solved (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={audience}
+          onChangeText={setAudience}
+          placeholder="Target audience (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
 
-              {(
-                [
-                  { label: 'Impact (high = better)', val: impact, set: setImpact },
-                  { label: 'Fit (skills/market)', val: fit, set: setFit },
-                  { label: 'Speed to launch', val: speed, set: setSpeed },
-                  { label: 'Effort required (1=low, 5=huge)', val: effort, set: setEffort },
-                  { label: 'Cost required (1=free, 5=high)', val: cost, set: setCost },
-                ] as const
-              ).map((metric) => (
-                <View key={metric.label} style={styles.metricRow}>
-                  <Text style={[styles.caption, { color: colors.mute }]}>{metric.label}</Text>
-                  <View style={styles.rowGapWrap}>
-                    {SCORE_LEVELS.map((n) => (
-                      <Pressable
-                        key={n}
-                        onPress={() => metric.set(n)}
-                        style={[
-                          styles.scoreBtn,
-                          {
-                            backgroundColor: metric.val === n ? colors.accent : colors.bg,
-                            borderColor: colors.line,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.captionStrong,
-                            { color: metric.val === n ? colors.onAccent : colors.ink },
-                          ]}
-                        >
-                          {n}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
+        {(
+          [
+            { label: 'Impact (high = better)', val: impact, set: setImpact },
+            { label: 'Fit (skills/market)', val: fit, set: setFit },
+            { label: 'Speed to launch', val: speed, set: setSpeed },
+            { label: 'Effort required (1=low, 5=huge)', val: effort, set: setEffort },
+            { label: 'Cost required (1=free, 5=high)', val: cost, set: setCost },
+          ] as const
+        ).map((metric) => (
+          <View key={metric.label} style={styles.metricRow}>
+            <Text style={[styles.caption, { color: colors.mute }]}>{metric.label}</Text>
+            <View style={styles.rowGapWrap}>
+              {SCORE_LEVELS.map((n) => (
+                <Pressable
+                  key={n}
+                  onPress={() => metric.set(n)}
+                  style={[
+                    styles.scoreBtn,
+                    {
+                      backgroundColor: metric.val === n ? colors.accent : colors.bg,
+                      borderColor: colors.line,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.captionStrong,
+                      { color: metric.val === n ? colors.onAccent : colors.ink },
+                    ]}
+                  >
+                    {n}
+                  </Text>
+                </Pressable>
               ))}
-            </ScrollView>
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setModalOpen(false)} style={styles.backBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSave()}
-                style={[styles.addBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.btnText, { color: colors.onAccent }]}>Save Idea</Text>
-              </Pressable>
             </View>
           </View>
-        </View>
-      </Modal>
+        ))}
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteId !== null}
+        title={t('common_delete_title')}
+        message={t('common_delete_body')}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId !== null) void deleteIdea(pendingDeleteId);
+          setPendingDeleteId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
+  flexOne: { flex: 1 },
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
-  addBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  btnText: { ...typography.bodyStrong },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
   chipPill: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
-  stack: { gap: spacing.md, marginBottom: spacing.xl },
-  stackSm: { gap: spacing.sm },
+  stack: { gap: spacing.sm, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },
   cardTitle: { ...typography.title2 },
-  body: { ...typography.body },
-  bodyStrong: { ...typography.bodyStrong },
   caption: { ...typography.caption },
   captionStrong: { ...typography.caption, fontWeight: '600' },
   rowBetween: {
@@ -424,7 +463,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   actionBtn: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
@@ -432,33 +471,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
-    maxHeight: '85%',
-  },
-  modalScroll: { maxHeight: 400 },
   input: {
-    minHeight: 42,
-    borderWidth: 1,
+    minHeight: 44,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   metricRow: { gap: 4 },
   scoreBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

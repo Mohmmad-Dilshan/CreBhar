@@ -11,18 +11,19 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
 import { useTasksStore } from '@/features/tasks';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const ROUTE_META: Record<string, { label: string }> = {
-  index: { label: 'Aaj' },
-  plan: { label: 'Plan' },
-  agent: { label: 'Agent' },
-  more: { label: 'More' },
-};
+const TAB_LABEL_KEYS = {
+  index: 'tab_today',
+  plan: 'tab_plan',
+  agent: 'tab_agent',
+  more: 'tab_more',
+} as const;
 
 function TabIcon({ name, color }: { name: string; color: string }) {
   if (name === 'index') return <Sun size={21} color={color} strokeWidth={2.1} />;
@@ -33,6 +34,7 @@ function TabIcon({ name, color }: { name: string; color: string }) {
 
 export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
   const { colors, resolved } = useTheme();
+  const { t } = useI18n();
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
   const reducedMotion = useReducedMotion();
   const fabScale = useSharedValue(1);
@@ -49,7 +51,8 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
   const renderTab = (route: (typeof routes)[number], index: number) => {
     const isFocused = state.index === index;
     const descriptor = descriptors[route.key];
-    const label = ROUTE_META[route.name]?.label ?? descriptor?.options.title ?? route.name;
+    const labelKey = TAB_LABEL_KEYS[route.name as keyof typeof TAB_LABEL_KEYS];
+    const label = labelKey ? t(labelKey) : (descriptor?.options.title ?? route.name);
     const color = isFocused ? colors.accent : colors.mute;
 
     const onPress = () => {
@@ -111,7 +114,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
       ) : (
         <BlurView
           intensity={75}
-          tint={resolved === 'dark' ? 'dark' : 'light'}
+          tint={resolved === 'dark' || resolved === 'midnight' ? 'dark' : 'light'}
           style={StyleSheet.absoluteFill}
         />
       )}
@@ -133,7 +136,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
               onPressIn={handleFabPressIn}
               onPressOut={handleFabPressOut}
               accessibilityRole="button"
-              accessibilityLabel="Naya task jodo"
+              accessibilityLabel={t('today_add_first')}
               style={styles.fabTouchable}
             >
               <LinearGradient

@@ -1,10 +1,14 @@
 import {
+  createAgentMessageRecord,
   DEFAULT_LLM_CONFIG,
+  listAgentMessagesRecords,
   parseAgentIntent,
   redactSensitiveTextForLlm,
   sanitizeContextForLlm,
+  updateAgentMessageActionRecord,
   type AgentParserContext,
 } from '@/features/agent';
+import type { CrebharDatabase } from '@/core/db';
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(async () => null),
@@ -134,5 +138,77 @@ describe('v2.1 Optional LLM Privacy Filter & Safe Defaults', () => {
     expect(jsonStr).not.toContain('crebhar-vault/secret.jpg');
     expect(jsonStr).not.toContain('Super secret note');
     expect(jsonStr).not.toContain('ABCDE1234F');
+  });
+});
+
+describe('v3.0 Agent Confirmed Action Persistence', () => {
+  test('updateAgentMessageActionRecord persists confirmed=true into SQLite row', async () => {
+    const storeRows: {
+      id: number;
+      role: string;
+      text: string;
+      intentJson: string | null;
+      mode: string;
+      createdAt: string;
+    }[] = [];
+    const mockDb = {
+      insert: () => ({
+        values: (vals: {
+          role: string;
+          text: string;
+          intentJson: string | null;
+          mode: string;
+          createdAt: string;
+        }) => ({
+          returning: async () => {
+            const row = { id: storeRows.length + 1, ...vals };
+            storeRows.push(row);
+            return [row];
+          },
+        }),
+      }),
+      update: () => ({
+        set: (vals: { intentJson: string }) => ({
+          where: async () => {
+            if (storeRows[0]) {
+              storeRows[0].intentJson = vals.intentJson;
+            }
+          },
+        }),
+      }),
+      select: () => ({
+        from: () => ({
+          orderBy: async () => storeRows,
+        }),
+      }),
+    } as unknown as CrebharDatabase;
+
+    const created = await createAgentMessageRecord(
+      {
+        role: 'assistant',
+        text: 'Add task?',
+        mode: 'rules',
+        proposedAction: {
+          kind: 'create_task',
+          title: 'Create task',
+          summary: 'Dentist tomorrow',
+          payload: { title: 'Dentist' },
+          confirmed: false,
+          destructive: false,
+          workspaceId: 1,
+        },
+      },
+      mockDb
+    );
+
+    expect(created.proposedAction?.confirmed).toBe(false);
+    await updateAgentMessageActionRecord(
+      created.id,
+      { ...created.proposedAction!, confirmed: true },
+      mockDb
+    );
+
+    const reloaded = await listAgentMessagesRecords(mockDb);
+    expect(reloaded[0]?.proposedAction?.confirmed).toBe(true);
   });
 });

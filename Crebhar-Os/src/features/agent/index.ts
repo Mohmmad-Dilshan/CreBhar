@@ -14,6 +14,7 @@ export {
   clearAgentMessagesRecord,
   createAgentMessageRecord,
   listAgentMessagesRecords,
+  updateAgentMessageActionRecord,
 } from './repository';
 export { useAgentStore } from './store';
 export type {

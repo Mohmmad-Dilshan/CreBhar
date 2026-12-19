@@ -5,8 +5,11 @@ import {
   createProjectRecord,
   createTimeEntryRecord,
   createWorkLogRecord,
+  deleteProjectRecord,
+  deleteWorkLogRecord,
   listAllWorkData,
   toggleInvoiceSettledRecord,
+  updateProjectRecord,
   updateProjectStatusRecord,
 } from './repository';
 import type {
@@ -35,6 +38,12 @@ interface WorkState {
     deadline?: string | null;
     billingNote?: string | null;
   }) => Promise<WorkProject>;
+  updateProject: (
+    id: number,
+    patch: { name?: string; clientName?: string | null }
+  ) => Promise<void>;
+  deleteProject: (id: number) => Promise<void>;
+  deleteWorkLog: (id: number) => Promise<void>;
   cycleProjectStatus: (projectId: number) => Promise<void>;
   startWorkTimer: (projectId: number, workspaceId: number) => Promise<void>;
   stopWorkTimer: (note?: string | null) => Promise<WorkTimeEntry | null>;
@@ -76,6 +85,27 @@ export const useWorkStore = create<WorkState>((set, get) => ({
     const created = await createProjectRecord(input);
     set((s) => ({ projects: [created, ...s.projects] }));
     return created;
+  },
+
+  updateProject: async (id, patch) => {
+    const upd = await updateProjectRecord(id, patch);
+    if (upd) set((s) => ({ projects: s.projects.map((p) => (p.id === id ? upd : p)) }));
+  },
+
+  deleteProject: async (id) => {
+    const ok = await deleteProjectRecord(id);
+    if (ok) {
+      set((s) => ({
+        projects: s.projects.filter((p) => p.id !== id),
+        timeEntries: s.timeEntries.filter((e) => e.projectId !== id),
+        activeTimer: s.activeTimer?.projectId === id ? null : s.activeTimer,
+      }));
+    }
+  },
+
+  deleteWorkLog: async (id) => {
+    const ok = await deleteWorkLogRecord(id);
+    if (ok) set((s) => ({ workLogs: s.workLogs.filter((l) => l.id !== id) }));
   },
 
   cycleProjectStatus: async (projectId) => {

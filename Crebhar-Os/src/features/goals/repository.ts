@@ -92,14 +92,35 @@ export async function createGoalRecord(
 
 export async function updateGoalValuesRecord(
   goalId: number,
-  patch: { currentValue?: number; status?: GoalStatus },
+  patch: {
+    title?: string;
+    description?: string | null;
+    unit?: string;
+    targetValue?: number;
+    deadline?: string | null;
+    currentValue?: number;
+    status?: GoalStatus;
+  },
   database?: CrebharDatabase
 ): Promise<Goal | null> {
   const db = database ?? (await getDb());
   const nowIso = new Date().toISOString();
+  const nextTitle = patch.title !== undefined ? patch.title.trim() : undefined;
+  if (nextTitle !== undefined && !nextTitle) {
+    throw new Error('Goal title khali nahi ho sakta');
+  }
   const updated = await db
     .update(goals)
     .set({
+      ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+      ...(patch.description !== undefined
+        ? { description: patch.description?.trim() || null }
+        : {}),
+      ...(patch.unit !== undefined ? { unit: patch.unit.trim() || '%' } : {}),
+      ...(patch.targetValue !== undefined
+        ? { targetValue: Math.max(1, Math.trunc(patch.targetValue)) }
+        : {}),
+      ...(patch.deadline !== undefined ? { deadline: patch.deadline?.trim() || null } : {}),
       ...(patch.currentValue !== undefined
         ? { currentValue: Math.max(0, Math.trunc(patch.currentValue)) }
         : {}),

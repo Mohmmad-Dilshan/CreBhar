@@ -1,37 +1,41 @@
 import { useRouter } from 'expo-router';
-import { ArrowLeft, CheckCircle2, Circle, FileText, Home, Plus, Trash2 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
 import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+  CheckCircle2,
+  Circle,
+  FileText,
+  Home,
+  Pencil,
+  Plus,
+  Shield,
+  Trash2,
+} from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
-import { useHomeStore, type HomeItemKind } from '@/features/home';
+import { useHomeStore, type HomeItem, type HomeItemKind } from '@/features/home';
 import { useVaultStore } from '@/features/vault';
 import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 const KIND_TABS: { key: HomeItemKind; label: string; placeholder: string }[] = [
-  { key: 'grocery', label: 'Grocery', placeholder: 'Item (e.g. Atta 5kg, Doodh)' },
+  { key: 'grocery', label: 'Grocery', placeholder: 'Item (e.g. Rice 5kg, Milk)' },
   { key: 'chore', label: 'Chores', placeholder: 'Chore (e.g. Laundry, Clean desk)' },
   { key: 'maintenance', label: 'Maintenance', placeholder: 'Service (e.g. AC Filter Clean)' },
-  { key: 'warranty', label: 'Warranties', placeholder: 'Appliance (e.g. Laptop / Fridge)' },
+  { key: 'warranty', label: 'Warranties', placeholder: 'Appliance (e.g. Laptop, Fridge)' },
 ];
 
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
 
   const items = useHomeStore((s) => s.items);
   const addItem = useHomeStore((s) => s.addItem);
+  const updateItem = useHomeStore((s) => s.updateItem);
   const toggleDone = useHomeStore((s) => s.toggleDone);
   const linkDocument = useHomeStore((s) => s.linkDocument);
   const deleteItem = useHomeStore((s) => s.deleteItem);
@@ -45,6 +49,14 @@ export default function HomeScreen() {
   const [metaInput, setMetaInput] = useState('');
   const [dueDateInput, setDueDateInput] = useState('');
   const [docPickerTargetId, setDocPickerTargetId] = useState<number | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const [editingItem, setEditingItem] = useState<HomeItem | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editMeta, setEditMeta] = useState('');
+  const [editDue, setEditDue] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -61,7 +73,7 @@ export default function HomeScreen() {
     return items.filter((i) => i.kind === kind && (!allowed || allowed.has(i.workspaceId)));
   }, [expandedIds, items, kind]);
 
-  const activeTabMeta = KIND_TABS.find((t) => t.key === kind) ?? KIND_TABS[0]!;
+  const activeTabMeta = KIND_TABS.find((item) => item.key === kind) ?? KIND_TABS[0]!;
 
   const handleAdd = async () => {
     try {
@@ -75,22 +87,44 @@ export default function HomeScreen() {
       setTitle('');
       setMetaInput('');
       setDueDateInput('');
+      setBanner({ tone: 'success', text: 'Item saved.' });
     } catch (err) {
-      Alert.alert('Home', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not save item.',
+      });
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingItem) return;
+    try {
+      setEditError(null);
+      await updateItem(editingItem.id, {
+        title: editTitle,
+        quantityOrCadence: editMeta.trim() || null,
+        dueDate: editDue.trim() || null,
+      });
+      setEditingItem(null);
+      setBanner({ tone: 'success', text: 'Item updated.' });
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not update item.');
     }
   };
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Personal &amp; Home</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Home OS</Text>
-        </View>
-      </View>
+      <AppHeader
+        subtitle="Personal & Household"
+        title={t('mod_home_title')}
+        backLabel={t('common_back')}
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
@@ -125,7 +159,10 @@ export default function HomeScreen() {
           onChangeText={setTitle}
           placeholder={activeTabMeta.placeholder}
           placeholderTextColor={colors.mute}
-          style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
         />
         <View style={styles.inlineRow}>
           <TextInput
@@ -133,7 +170,10 @@ export default function HomeScreen() {
             onChangeText={setMetaInput}
             placeholder={kind === 'grocery' ? 'Qty (2kg)' : 'Cadence / Brand'}
             placeholderTextColor={colors.mute}
-            style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+            style={[
+              styles.input,
+              { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+            ]}
           />
           {kind === 'maintenance' || kind === 'warranty' ? (
             <TextInput
@@ -141,7 +181,10 @@ export default function HomeScreen() {
               onChangeText={setDueDateInput}
               placeholder="YYYY-MM-DD"
               placeholderTextColor={colors.mute}
-              style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
+              style={[
+                styles.input,
+                { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+              ]}
             />
           ) : null}
           <Pressable
@@ -154,16 +197,11 @@ export default function HomeScreen() {
       </View>
 
       {scopedItems.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-          <Home size={26} color={colors.accent} />
-          <Text style={[styles.cardTitle, { color: colors.ink }]}>
-            {activeTabMeta.label} khali hai
-          </Text>
-          <Text style={[styles.body, { color: colors.mute }]}>
-            Upar se add karo. Warranties aur maintenance ko direct Vault bill/receipt se link bhi
-            kar sakte ho!
-          </Text>
-        </View>
+        <EmptyState
+          icon={<Home size={26} color={colors.sun} />}
+          title={`${activeTabMeta.label} is empty`}
+          description="Add items above. Maintenance and warranty entries can link directly to receipts in Document Vault."
+        />
       ) : (
         <View style={styles.stack}>
           {scopedItems.map((item) => {
@@ -220,8 +258,20 @@ export default function HomeScreen() {
                       </Text>
                     </Pressable>
                   ) : null}
-                  <Pressable onPress={() => void deleteItem(item.id)} hitSlop={8}>
-                    <Trash2 size={16} color={colors.bad} />
+                  <Pressable
+                    onPress={() => {
+                      setEditingItem(item);
+                      setEditTitle(item.title);
+                      setEditMeta(item.quantityOrCadence ?? '');
+                      setEditDue(item.dueDate ?? '');
+                      setEditError(null);
+                    }}
+                    hitSlop={8}
+                  >
+                    <Pencil size={15} color={colors.mute} />
+                  </Pressable>
+                  <Pressable onPress={() => setPendingDeleteId(item.id)} hitSlop={8}>
+                    <Trash2 size={15} color={colors.bad} />
                   </Pressable>
                 </View>
               </View>
@@ -230,89 +280,133 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {/* Vault Doc Picker Modal for Warranties */}
-      <Modal visible={docPickerTargetId !== null} transparent animationType="slide">
-        <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Attach Warranty / Receipt</Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              {documents.map((d) => (
-                <Pressable
-                  key={d.id}
-                  onPress={() => {
-                    if (docPickerTargetId !== null) {
-                      void linkDocument(docPickerTargetId, d.id);
-                    }
-                    setDocPickerTargetId(null);
-                  }}
-                  style={[styles.docOption, { borderColor: colors.line }]}
-                >
-                  <Text style={[styles.bodyStrong, { color: colors.ink }]}>{d.title}</Text>
-                  <Text style={[styles.caption, { color: colors.mute }]}>{d.docType}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <Pressable onPress={() => setDocPickerTargetId(null)} style={styles.backBtn}>
-              <Text style={[styles.bodyStrong, { color: colors.mute }]}>Close</Text>
+      <FormSheet
+        visible={docPickerTargetId !== null}
+        title="Attach Warranty / Receipt"
+        onClose={() => setDocPickerTargetId(null)}
+        cancelLabel={t('common_close')}
+      >
+        <Pressable
+          onPress={() => {
+            if (docPickerTargetId !== null) void linkDocument(docPickerTargetId, null);
+            setDocPickerTargetId(null);
+          }}
+          style={[styles.docOption, { borderColor: colors.line, backgroundColor: colors.bg }]}
+        >
+          <Text style={[styles.bodyStrong, { color: colors.mute }]}>Unlink Receipt</Text>
+        </Pressable>
+        {documents.length === 0 ? (
+          <EmptyState
+            icon={<Shield size={24} color={colors.accent} />}
+            title="Vault is empty"
+            description="Upload a bill or warranty card in Document Vault first."
+            ctaLabel="Open Vault"
+            onCtaPress={() => {
+              setDocPickerTargetId(null);
+              router.push('/vault');
+            }}
+          />
+        ) : (
+          documents.map((d) => (
+            <Pressable
+              key={d.id}
+              onPress={() => {
+                if (docPickerTargetId !== null) void linkDocument(docPickerTargetId, d.id);
+                setDocPickerTargetId(null);
+              }}
+              style={[styles.docOption, { borderColor: colors.line, backgroundColor: colors.bg }]}
+            >
+              <Text style={[styles.bodyStrong, { color: colors.ink }]}>{d.title}</Text>
+              <Text style={[styles.caption, { color: colors.mute }]}>{d.docType}</Text>
             </Pressable>
-          </View>
-        </View>
-      </Modal>
+          ))
+        )}
+      </FormSheet>
+
+      <FormSheet
+        visible={editingItem !== null}
+        title="Edit Item"
+        onClose={() => setEditingItem(null)}
+        errorText={editError}
+        onPrimaryPress={() => void handleSaveEdit()}
+      >
+        <TextInput
+          value={editTitle}
+          onChangeText={setEditTitle}
+          placeholder="Title"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={editMeta}
+          onChangeText={setEditMeta}
+          placeholder="Qty / Cadence / Brand"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={editDue}
+          onChangeText={setEditDue}
+          placeholder="Due date YYYY-MM-DD (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteId !== null}
+        title={t('common_delete_title')}
+        message={t('common_delete_body')}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId !== null) void deleteItem(pendingDeleteId);
+          setPendingDeleteId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
   tabChip: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
   stack: { gap: spacing.sm, marginBottom: spacing.xl },
-  stackSm: { gap: spacing.xs },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },
-  cardTitle: { ...typography.title2 },
-  body: { ...typography.body },
   bodyStrong: { ...typography.bodyStrong },
   caption: { ...typography.caption },
-  captionStrong: { ...typography.caption, fontWeight: '600' },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   input: {
     flex: 1,
-    minHeight: 40,
-    borderWidth: 1,
+    minHeight: 42,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   addBtn: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -325,7 +419,7 @@ const styles = StyleSheet.create({
   },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   linkBtn: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
@@ -333,14 +427,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  backdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    maxHeight: '80%',
+  captionStrong: { ...typography.caption, fontWeight: '600' },
+  docOption: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    gap: 2,
   },
-  modalScroll: { maxHeight: 300 },
-  docOption: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, gap: 2 },
 });

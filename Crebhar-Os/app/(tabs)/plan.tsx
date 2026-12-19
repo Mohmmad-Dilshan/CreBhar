@@ -10,26 +10,18 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatCurrentMonthYYYYMM, shiftMonthYYYYMM } from '@/core/utils/currency';
 import { extractDateKeyFromIso, formatLocalDateKey } from '@/core/utils/date';
-import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import { triggerSelectionHaptic } from '@/core/utils/haptics';
 import { computeGoalProgress, filterGoalsByWorkspaces, useGoalsStore } from '@/features/goals';
 import {
   buildMonthGrid,
@@ -57,6 +49,7 @@ const REMIND_BEFORE_OPTIONS = [0, 1, 3, 7] as const;
 
 export default function PlanScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const tasks = useTasksStore((s) => s.tasks);
   const addTask = useTasksStore((s) => s.addTask);
@@ -85,8 +78,8 @@ export default function PlanScreen() {
   const [activeMonth, setActiveMonth] = useState<string>(() => formatCurrentMonthYYYYMM());
   const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
   const [quickDayTaskTitle, setQuickDayTaskTitle] = useState('');
+  const [banner, setBanner] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
 
-  // Important Day Modal state
   const [impModalOpen, setImpModalOpen] = useState(false);
   const [impTitle, setImpTitle] = useState('');
   const [impDate, setImpDate] = useState(todayKey);
@@ -94,8 +87,9 @@ export default function PlanScreen() {
   const [impRepeatYearly, setImpRepeatYearly] = useState(true);
   const [impRemindBefore, setImpRemindBefore] = useState<number>(1);
   const [impNote, setImpNote] = useState('');
+  const [impError, setImpError] = useState<string | null>(null);
+  const [pendingDeleteImpId, setPendingDeleteImpId] = useState<number | null>(null);
 
-  // Monthly Review Modal state
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [focus1, setFocus1] = useState('');
   const [focus2, setFocus2] = useState('');
@@ -103,6 +97,7 @@ export default function PlanScreen() {
   const [winsInput, setWinsInput] = useState('');
   const [missesInput, setMissesInput] = useState('');
   const [nextFocusInput, setNextFocusInput] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const expandedWorkspaceIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -117,7 +112,7 @@ export default function PlanScreen() {
   const workspaceScopedTasks = useMemo(() => {
     if (!expandedWorkspaceIds) return tasks;
     const allowed = new Set(expandedWorkspaceIds);
-    return tasks.filter((t) => t.workspaceId !== null && allowed.has(t.workspaceId));
+    return tasks.filter((item) => item.workspaceId !== null && allowed.has(item.workspaceId));
   }, [expandedWorkspaceIds, tasks]);
 
   const { upcomingGroups } = useMemo(
@@ -127,7 +122,10 @@ export default function PlanScreen() {
 
   const totalUpcoming = useMemo(
     () =>
-      upcomingGroups.reduce((acc, g) => acc + g.tasks.filter((t) => t.doneAt === null).length, 0),
+      upcomingGroups.reduce(
+        (acc, g) => acc + g.tasks.filter((item) => item.doneAt === null).length,
+        0
+      ),
     [upcomingGroups]
   );
 
@@ -151,9 +149,9 @@ export default function PlanScreen() {
 
   const tasksByDateKey = useMemo(() => {
     const map = new Map<string, number>();
-    for (const t of workspaceScopedTasks) {
-      if (t.doneAt !== null) continue;
-      const key = extractDateKeyFromIso(t.dueAt);
+    for (const item of workspaceScopedTasks) {
+      if (item.doneAt !== null) continue;
+      const key = extractDateKeyFromIso(item.dueAt);
       if (key) {
         map.set(key, (map.get(key) ?? 0) + 1);
       }
@@ -162,7 +160,8 @@ export default function PlanScreen() {
   }, [workspaceScopedTasks]);
 
   const selectedDayTasks = useMemo(
-    () => workspaceScopedTasks.filter((t) => extractDateKeyFromIso(t.dueAt) === selectedDateKey),
+    () =>
+      workspaceScopedTasks.filter((item) => extractDateKeyFromIso(item.dueAt) === selectedDateKey),
     [selectedDateKey, workspaceScopedTasks]
   );
 
@@ -191,11 +190,13 @@ export default function PlanScreen() {
     setImpRepeatYearly(true);
     setImpRemindBefore(1);
     setImpNote('');
+    setImpError(null);
     setImpModalOpen(true);
   };
 
   const handleSaveImportantDay = async () => {
     try {
+      setImpError(null);
       await addImportantDay({
         title: impTitle,
         date: impDate,
@@ -206,8 +207,9 @@ export default function PlanScreen() {
         note: impNote,
       });
       setImpModalOpen(false);
+      setBanner({ tone: 'success', text: 'Important day saved.' });
     } catch (err) {
-      Alert.alert('Important Day', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setImpError(err instanceof Error ? err.message : 'Could not save important day.');
     }
   };
 
@@ -218,11 +220,13 @@ export default function PlanScreen() {
     setWinsInput(activeMonthReview?.wins ?? '');
     setMissesInput(activeMonthReview?.misses ?? '');
     setNextFocusInput(activeMonthReview?.nextFocus ?? '');
+    setReviewError(null);
     setReviewModalOpen(true);
   };
 
   const handleSaveMonthlyReview = async () => {
     try {
+      setReviewError(null);
       await saveMonthlyReview({
         workspaceId: selectedWorkspaceId,
         month: activeMonth,
@@ -232,8 +236,9 @@ export default function PlanScreen() {
         nextFocus: nextFocusInput,
       });
       setReviewModalOpen(false);
+      setBanner({ tone: 'success', text: 'Monthly review saved.' });
     } catch (err) {
-      Alert.alert('Month Review', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setReviewError(err instanceof Error ? err.message : 'Could not save review.');
     }
   };
 
@@ -254,26 +259,26 @@ export default function PlanScreen() {
   };
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Aage ka plan</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Plan</Text>
-          <Text style={[styles.subtitle, { color: colors.mute }]}>
-            {totalUpcoming} aane wale kaam ·{' '}
-            {scopedGoals.filter((g) => g.status === 'active').length} goals
-          </Text>
-        </View>
-        <ThemeButton />
-      </View>
+    <ScreenContainer withTabBar>
+      <AppHeader
+        showBack={false}
+        subtitle={`${totalUpcoming} upcoming · ${scopedGoals.filter((g) => g.status === 'active').length} goals`}
+        title={t('plan_title')}
+        rightSlot={<ThemeButton />}
+      />
 
-      {/* Top Segmented Mode Switcher: List | Month | Goals */}
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
+
       <View style={[styles.segmentBar, { backgroundColor: colors.card, borderColor: colors.line }]}>
         {(
           [
-            { key: 'list', label: 'List' },
-            { key: 'month', label: 'Month' },
-            { key: 'goals', label: 'Goals' },
+            { key: 'list', label: t('plan_mode_list') },
+            { key: 'month', label: t('plan_mode_month') },
+            { key: 'goals', label: t('plan_mode_goals') },
           ] as const
         ).map((tab) => {
           const active = mode === tab.key;
@@ -303,17 +308,26 @@ export default function PlanScreen() {
         <>
           {upcomingImportantDays.length > 0 ? (
             <View
-              style={[styles.impCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.line,
+                  marginBottom: spacing.md,
+                },
+              ]}
             >
               <View style={styles.rowBetween}>
                 <View style={styles.rowGap}>
                   <Flag size={16} color={colors.sun} />
-                  <Text style={[styles.sectionSmall, { color: colors.ink }]}>
-                    Important Days (30 din me)
+                  <Text style={[styles.bodyStrong, { color: colors.ink }]}>
+                    {t('plan_important_days')}
                   </Text>
                 </View>
                 <Pressable onPress={handleOpenImportantModal}>
-                  <Text style={[styles.linkText, { color: colors.accent }]}>+ Add</Text>
+                  <Text style={[styles.linkText, { color: colors.accent }]}>
+                    + {t('common_add')}
+                  </Text>
                 </Pressable>
               </View>
               {upcomingImportantDays.slice(0, 4).map(({ item, daysAway }) => (
@@ -327,7 +341,7 @@ export default function PlanScreen() {
                   <Text
                     style={[styles.daysChip, { color: daysAway === 0 ? colors.bad : colors.sun }]}
                   >
-                    {daysAway === 0 ? 'Aaj!' : `${daysAway}d`}
+                    {daysAway === 0 ? t('today_title') : `${daysAway}d`}
                   </Text>
                 </View>
               ))}
@@ -335,47 +349,19 @@ export default function PlanScreen() {
           ) : null}
 
           {upcomingGroups.length === 0 ? (
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-              <View style={[styles.iconBox, { backgroundColor: colors.accentTint }]}>
-                <CalendarDays size={24} color={colors.accent} />
-              </View>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Aage kuch nahi</Text>
-              <Text style={[styles.cardBody, { color: colors.mute }]}>
-                Kal ke liye task add karo, ya Month tab me jaake pura calendar aur Important Days
-                dekho.
-              </Text>
-
-              <View style={styles.rowGapWrap}>
-                <Pressable
-                  onPress={() => {
-                    void triggerLightHaptic();
-                    openAddSheet('tomorrow');
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.ctaButton,
-                    { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
-                  ]}
-                >
-                  <Plus size={18} color={colors.onAccent} strokeWidth={2.4} />
-                  <Text style={[styles.ctaText, { color: colors.onAccent }]}>
-                    Kal ke liye add karo
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={handleOpenImportantModal}
-                  style={[styles.secondaryBtn, { borderColor: colors.line }]}
-                >
-                  <Flag size={15} color={colors.sun} />
-                  <Text style={[styles.bodyStrong, { color: colors.ink }]}>Important Day</Text>
-                </Pressable>
-              </View>
-            </View>
+            <EmptyState
+              icon={<CalendarDays size={26} color={colors.accent} />}
+              title={t('plan_empty_title')}
+              description={t('plan_empty_body')}
+              ctaLabel={t('plan_add_tomorrow')}
+              onCtaPress={() => openAddSheet('tomorrow')}
+            />
           ) : (
             upcomingGroups.map((group) => (
               <View key={group.dateKey} style={styles.group}>
-                <Text style={[styles.groupTitle, { color: colors.mute }]}>{group.title}</Text>
+                <Text style={[styles.groupTitle, { color: colors.mute }]}>
+                  {group.title.toUpperCase()}
+                </Text>
                 {group.tasks.map((task) => (
                   <TaskRow
                     key={task.id}
@@ -395,7 +381,6 @@ export default function PlanScreen() {
 
       {mode === 'month' ? (
         <View style={styles.sectionStack}>
-          {/* Month Navigator */}
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
             <View style={styles.rowBetween}>
               <Pressable
@@ -417,7 +402,6 @@ export default function PlanScreen() {
               </Pressable>
             </View>
 
-            {/* Weekday Header */}
             <View style={styles.weekRow}>
               {WEEKDAYS.map((w) => (
                 <Text key={w} style={[styles.weekCellLabel, { color: colors.mute }]}>
@@ -426,7 +410,6 @@ export default function PlanScreen() {
               ))}
             </View>
 
-            {/* 42-Cell Grid */}
             <View style={styles.gridWrap}>
               {monthCells.map((cell) => {
                 const pendingCount = tasksByDateKey.get(cell.dateKey) ?? 0;
@@ -490,7 +473,9 @@ export default function PlanScreen() {
                 style={[styles.secondaryBtn, { borderColor: colors.line }]}
               >
                 <Flag size={14} color={colors.sun} />
-                <Text style={[styles.captionStrong, { color: colors.ink }]}>+ Important Day</Text>
+                <Text style={[styles.captionStrong, { color: colors.ink }]}>
+                  + {t('plan_important_days')}
+                </Text>
               </Pressable>
               <Pressable
                 onPress={handleOpenReviewModal}
@@ -498,16 +483,17 @@ export default function PlanScreen() {
               >
                 <Sparkles size={14} color={colors.accent} />
                 <Text style={[styles.captionStrong, { color: colors.ink }]}>
-                  Month Focus & Review
+                  {t('plan_month_review')}
                 </Text>
               </Pressable>
             </View>
           </View>
 
-          {/* Selected Date Agenda */}
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-            <Text style={[styles.sectionSmall, { color: colors.ink }]}>
-              {selectedDateKey === todayKey ? `Aaj (${selectedDateKey})` : selectedDateKey}
+            <Text style={[styles.bodyStrong, { color: colors.ink }]}>
+              {selectedDateKey === todayKey
+                ? `${t('today_title')} (${selectedDateKey})`
+                : selectedDateKey}
             </Text>
 
             {selectedDayImportant.map((imp) => (
@@ -520,7 +506,7 @@ export default function PlanScreen() {
                   </Text>
                 </View>
                 <Pressable
-                  onPress={() => void deleteImportantDay(imp.id)}
+                  onPress={() => setPendingDeleteImpId(imp.id)}
                   hitSlop={8}
                   accessibilityLabel="Delete important day"
                 >
@@ -533,9 +519,12 @@ export default function PlanScreen() {
               <TextInput
                 value={quickDayTaskTitle}
                 onChangeText={setQuickDayTaskTitle}
-                placeholder={`${selectedDateKey} ke liye quick task...`}
+                placeholder={`Quick task for ${selectedDateKey}...`}
                 placeholderTextColor={colors.mute}
-                style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
+                style={[
+                  styles.inputInline,
+                  { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                ]}
               />
               <Pressable
                 onPress={() => void handleQuickAddTaskForDay()}
@@ -547,7 +536,7 @@ export default function PlanScreen() {
 
             {selectedDayTasks.length === 0 ? (
               <Text style={[styles.caption, { color: colors.mute }]}>
-                Is tarikh pe koi scheduled task nahi hai.
+                No scheduled tasks on this date.
               </Text>
             ) : (
               selectedDayTasks.map((task) => (
@@ -564,14 +553,13 @@ export default function PlanScreen() {
             )}
           </View>
 
-          {/* Monthly Top 3 Focus Card */}
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.sectionSmall, { color: colors.ink }]}>
+              <Text style={[styles.bodyStrong, { color: colors.ink }]}>
                 {formatMonthHeading(activeMonth)} · Top 3 Focus
               </Text>
               <Pressable onPress={handleOpenReviewModal}>
-                <Text style={[styles.linkText, { color: colors.accent }]}>Edit</Text>
+                <Text style={[styles.linkText, { color: colors.accent }]}>{t('common_edit')}</Text>
               </Pressable>
             </View>
             {activeMonthReview && activeMonthReview.topFocus.length > 0 ? (
@@ -582,7 +570,7 @@ export default function PlanScreen() {
               ))
             ) : (
               <Text style={[styles.caption, { color: colors.mute }]}>
-                Is mahine ke Top 3 priorities aur wins likhne ke liye Edit dabao.
+                Tap Edit to record your top 3 priorities and monthly wins.
               </Text>
             )}
           </View>
@@ -597,22 +585,23 @@ export default function PlanScreen() {
           >
             <Target size={18} color={colors.onAccent} />
             <Text style={[styles.ctaText, { color: colors.onAccent }]}>
-              Open Full Goals & Milestones ({scopedGoals.length})
+              {t('mod_goals_title')} ({scopedGoals.length})
             </Text>
           </Pressable>
 
           {scopedGoals.length === 0 ? (
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Abhi koi Goal nahi</Text>
-              <Text style={[styles.cardBody, { color: colors.mute }]}>
-                Full Goals Board khol ke targets, milestones aur linked tasks set karo.
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Target size={26} color={colors.accent} />}
+              title="No active goals yet"
+              description="Open Goals to define measurable targets, milestones, and linked tasks."
+              ctaLabel={t('mod_goals_title')}
+              onCtaPress={() => router.push('/goals')}
+            />
           ) : (
             scopedGoals.map((goal) => {
               const gMilestones = milestones.filter((m) => m.goalId === goal.id);
-              const linkedTasks = tasks.filter((t) => t.goalId === goal.id);
-              const doneTasks = linkedTasks.filter((t) => t.doneAt !== null).length;
+              const linkedTasks = tasks.filter((item) => item.goalId === goal.id);
+              const doneTasks = linkedTasks.filter((item) => item.doneAt !== null).length;
               const summary = computeGoalProgress(goal, gMilestones, linkedTasks.length, doneTasks);
 
               return (
@@ -666,198 +655,198 @@ export default function PlanScreen() {
         </View>
       ) : null}
 
-      {/* Important Day Modal */}
-      <Modal visible={impModalOpen} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Naya Important Day</Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <TextInput
-                value={impTitle}
-                onChangeText={setImpTitle}
-                placeholder="Title (e.g. Mummy Birthday, Insurance Renewal)"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={impDate}
-                onChangeText={setImpDate}
-                placeholder="Date YYYY-MM-DD"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <View style={styles.rowGapWrap}>
-                {IMPORTANT_KINDS.map((k) => (
-                  <Pressable
-                    key={k.key}
-                    onPress={() => setImpKind(k.key)}
-                    style={[
-                      styles.chipPill,
-                      {
-                        backgroundColor: impKind === k.key ? colors.accent : colors.bg,
-                        borderColor: colors.line,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.captionStrong,
-                        { color: impKind === k.key ? colors.onAccent : colors.ink },
-                      ]}
-                    >
-                      {k.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <View style={styles.rowBetween}>
-                <Text style={[styles.bodyStrong, { color: colors.ink }]}>Har saal repeat karo</Text>
-                <Switch value={impRepeatYearly} onValueChange={setImpRepeatYearly} />
-              </View>
-
-              <Text style={[styles.caption, { color: colors.mute }]}>
-                Kitne din pehle yaad dilaye:
+      <FormSheet
+        visible={impModalOpen}
+        title={t('plan_important_days')}
+        onClose={() => setImpModalOpen(false)}
+        errorText={impError}
+        onPrimaryPress={() => void handleSaveImportantDay()}
+      >
+        <TextInput
+          value={impTitle}
+          onChangeText={setImpTitle}
+          placeholder="Title (e.g. Birthday, Insurance Renewal)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={impDate}
+          onChangeText={setImpDate}
+          placeholder="Date YYYY-MM-DD"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <View style={styles.rowGapWrap}>
+          {IMPORTANT_KINDS.map((k) => (
+            <Pressable
+              key={k.key}
+              onPress={() => setImpKind(k.key)}
+              style={[
+                styles.chipPill,
+                {
+                  backgroundColor: impKind === k.key ? colors.accent : colors.bg,
+                  borderColor: colors.line,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.captionStrong,
+                  { color: impKind === k.key ? colors.onAccent : colors.ink },
+                ]}
+              >
+                {k.label}
               </Text>
-              <View style={styles.rowGapWrap}>
-                {REMIND_BEFORE_OPTIONS.map((d) => (
-                  <Pressable
-                    key={d}
-                    onPress={() => setImpRemindBefore(d)}
-                    style={[
-                      styles.chipPill,
-                      {
-                        backgroundColor: impRemindBefore === d ? colors.accent : colors.bg,
-                        borderColor: colors.line,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.captionStrong,
-                        { color: impRemindBefore === d ? colors.onAccent : colors.ink },
-                      ]}
-                    >
-                      {d === 0 ? 'Same day' : `${d}d before`}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <TextInput
-                value={impNote}
-                onChangeText={setImpNote}
-                placeholder="Note (optional)"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-            </ScrollView>
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setImpModalOpen(false)} style={styles.secondaryBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSaveImportantDay()}
-                style={[styles.ctaButton, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.ctaText, { color: colors.onAccent }]}>Save Day</Text>
-              </Pressable>
-            </View>
-          </View>
+            </Pressable>
+          ))}
         </View>
-      </Modal>
 
-      {/* Monthly Review Modal */}
-      <Modal visible={reviewModalOpen} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>
-              {formatMonthHeading(activeMonth)} Review
-            </Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <Text style={[styles.caption, { color: colors.mute }]}>Top 3 Focus Goals:</Text>
-              <TextInput
-                value={focus1}
-                onChangeText={setFocus1}
-                placeholder="Priority #1"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={focus2}
-                onChangeText={setFocus2}
-                placeholder="Priority #2"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={focus3}
-                onChangeText={setFocus3}
-                placeholder="Priority #3"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={winsInput}
-                onChangeText={setWinsInput}
-                placeholder="Is mahine kya acha hua (Wins)"
-                placeholderTextColor={colors.mute}
-                multiline
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={missesInput}
-                onChangeText={setMissesInput}
-                placeholder="Kya improve kar sakte hain"
-                placeholderTextColor={colors.mute}
-                multiline
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={nextFocusInput}
-                onChangeText={setNextFocusInput}
-                placeholder="Agle mahine ka main focus"
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-            </ScrollView>
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setReviewModalOpen(false)} style={styles.secondaryBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSaveMonthlyReview()}
-                style={[styles.ctaButton, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.ctaText, { color: colors.onAccent }]}>Save Review</Text>
-              </Pressable>
-            </View>
-          </View>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.bodyStrong, { color: colors.ink }]}>Repeat yearly</Text>
+          <Switch
+            value={impRepeatYearly}
+            onValueChange={setImpRepeatYearly}
+            trackColor={{ false: colors.line, true: colors.accent }}
+          />
         </View>
-      </Modal>
+
+        <Text style={[styles.caption, { color: colors.mute }]}>Remind before:</Text>
+        <View style={styles.rowGapWrap}>
+          {REMIND_BEFORE_OPTIONS.map((d) => (
+            <Pressable
+              key={d}
+              onPress={() => setImpRemindBefore(d)}
+              style={[
+                styles.chipPill,
+                {
+                  backgroundColor: impRemindBefore === d ? colors.accent : colors.bg,
+                  borderColor: colors.line,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.captionStrong,
+                  { color: impRemindBefore === d ? colors.onAccent : colors.ink },
+                ]}
+              >
+                {d === 0 ? 'Same day' : `${d}d before`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <TextInput
+          value={impNote}
+          onChangeText={setImpNote}
+          placeholder="Note (optional)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <FormSheet
+        visible={reviewModalOpen}
+        title={`${formatMonthHeading(activeMonth)} Review`}
+        onClose={() => setReviewModalOpen(false)}
+        errorText={reviewError}
+        onPrimaryPress={() => void handleSaveMonthlyReview()}
+      >
+        <Text style={[styles.caption, { color: colors.mute }]}>Top 3 Focus Priorities</Text>
+        <TextInput
+          value={focus1}
+          onChangeText={setFocus1}
+          placeholder="Priority #1"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={focus2}
+          onChangeText={setFocus2}
+          placeholder="Priority #2"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={focus3}
+          onChangeText={setFocus3}
+          placeholder="Priority #3"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={winsInput}
+          onChangeText={setWinsInput}
+          placeholder="Wins this month"
+          placeholderTextColor={colors.mute}
+          multiline
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={missesInput}
+          onChangeText={setMissesInput}
+          placeholder="What to improve"
+          placeholderTextColor={colors.mute}
+          multiline
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={nextFocusInput}
+          onChangeText={setNextFocusInput}
+          placeholder="Next month main focus"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteImpId !== null}
+        title={t('common_delete_title')}
+        message={t('common_delete_body')}
+        onCancel={() => setPendingDeleteImpId(null)}
+        onConfirm={() => {
+          if (pendingDeleteImpId !== null) {
+            void deleteImportantDay(pendingDeleteImpId);
+          }
+          setPendingDeleteImpId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginBottom: spacing.md,
-  },
-  headerLeft: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle, marginTop: 2 },
-  subtitle: { ...typography.caption, marginTop: 2 },
   segmentBar: {
     flexDirection: 'row',
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 4,
     marginBottom: spacing.md,
   },
@@ -878,16 +867,9 @@ const styles = StyleSheet.create({
   sectionStack: { gap: spacing.md, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.md,
-  },
-  impCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.md,
-    gap: spacing.sm,
-    marginBottom: spacing.md,
   },
   impRow: {
     flexDirection: 'row',
@@ -897,19 +879,11 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   flexOne: { flex: 1 },
-  sectionSmall: { ...typography.bodyStrong },
   bodyStrong: { ...typography.bodyStrong },
   caption: { ...typography.caption },
   captionStrong: { ...typography.caption, fontWeight: '600' },
   linkText: { ...typography.caption, fontWeight: '700' },
   daysChip: { ...typography.bodyStrong },
-  iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cardTitle: { ...typography.title2 },
   cardBody: { ...typography.body },
   ctaButton: {
@@ -926,7 +900,7 @@ const styles = StyleSheet.create({
     minHeight: 38,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -943,7 +917,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -973,7 +947,7 @@ const styles = StyleSheet.create({
   inputInline: {
     flex: 1,
     minHeight: 42,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
@@ -998,36 +972,22 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    maxHeight: '85%',
-    gap: spacing.md,
-  },
-  modalScroll: { maxHeight: 420 },
-  modalBody: { gap: spacing.sm },
   modalInput: {
-    borderWidth: 1,
+    minHeight: 44,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     ...typography.body,
   },
   chipPill: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.xs + 2,
   },
 });

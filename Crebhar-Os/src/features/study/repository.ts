@@ -265,6 +265,66 @@ export async function createApplicationRecord(
   return mapApp(ins[0]);
 }
 
+export async function deleteSubjectRecord(
+  id: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  await db.delete(studySessions).where(eq(studySessions.subjectId, id));
+  const del = await db.delete(subjects).where(eq(subjects.id, id)).returning({ id: subjects.id });
+  return del.length > 0;
+}
+
+export async function deleteExamRecord(id: number, database?: CrebharDatabase): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const del = await db.delete(exams).where(eq(exams.id, id)).returning({ id: exams.id });
+  return del.length > 0;
+}
+
+export async function updateCertificationDocRecord(
+  id: number,
+  documentId: number | null,
+  database?: CrebharDatabase
+): Promise<CertificationItem | null> {
+  const db = database ?? (await getDb());
+  const upd = await db
+    .update(certifications)
+    .set({ documentId })
+    .where(eq(certifications.id, id))
+    .returning();
+  return upd[0] ? mapCert(upd[0]) : null;
+}
+
+export async function deleteCertificationRecord(
+  id: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const del = await db
+    .delete(certifications)
+    .where(eq(certifications.id, id))
+    .returning({ id: certifications.id });
+  return del.length > 0;
+}
+
+export async function deleteSkillRecord(id: number, database?: CrebharDatabase): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const del = await db.delete(skills).where(eq(skills.id, id)).returning({ id: skills.id });
+  return del.length > 0;
+}
+
+export async function deleteApplicationRecord(
+  id: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const del = await db
+    .delete(applications)
+    .where(eq(applications.id, id))
+    .returning({ id: applications.id });
+  return del.length > 0;
+}
+
 export async function updateApplicationStatusRecord(
   id: number,
   status: ApplicationStatus,

@@ -1,7 +1,7 @@
 import {
-  ArrowLeft,
   FileText,
   Lock,
+  Pencil,
   Pin,
   Plus,
   Search,
@@ -11,8 +11,6 @@ import {
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
-  Modal,
   Pressable,
   ScrollView,
   Share,
@@ -23,25 +21,32 @@ import {
   View,
 } from 'react-native';
 
-import { useRouter } from 'expo-router';
-
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { VaultLockGate } from '@/components/VaultLockGate';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { useVaultScreenProtection } from '@/core/security';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
-import { DEFAULT_NOTE_FOLDERS, filterNotes, parseTagsInput, useNotesStore } from '@/features/notes';
-import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
+import {
+  DEFAULT_NOTE_FOLDERS,
+  filterNotes,
+  parseTagsInput,
+  useNotesStore,
+  type NoteItem,
+} from '@/features/notes';
 import { useVaultStore } from '@/features/vault';
+import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 export default function NotesScreen() {
   useVaultScreenProtection();
 
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
   const notesList = useNotesStore((s) => s.notes);
   const addNote = useNotesStore((s) => s.addNote);
+  const updateNote = useNotesStore((s) => s.updateNote);
   const togglePin = useNotesStore((s) => s.togglePin);
   const deleteNote = useNotesStore((s) => s.deleteNote);
 
@@ -53,15 +58,21 @@ export default function NotesScreen() {
   const [folder, setFolder] = useState<string>('All');
   const [query, setQuery] = useState('');
   const [privateRequested, setPrivateRequested] = useState(false);
+  const [banner, setBanner] = useState<{ tone: 'error' | 'info' | 'success'; text: string } | null>(
+    null
+  );
 
   const privateUnlocked = privateRequested && vaultUnlocked;
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [noteFolder, setNoteFolder] = useState('General');
   const [tagsRaw, setTagsRaw] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -86,23 +97,54 @@ export default function NotesScreen() {
 
   const privateCount = useMemo(() => notesList.filter((n) => n.isPrivate).length, [notesList]);
 
+  const openCreateForm = () => {
+    setEditingNoteId(null);
+    setTitle('');
+    setBody('');
+    setNoteFolder('General');
+    setTagsRaw('');
+    setIsPrivate(false);
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const openEditForm = (note: NoteItem) => {
+    setEditingNoteId(note.id);
+    setTitle(note.title);
+    setBody(note.body);
+    setNoteFolder(note.folder);
+    setTagsRaw(note.tags.join(', '));
+    setIsPrivate(note.isPrivate);
+    setFormError(null);
+    setFormOpen(true);
+  };
+
   const handleSaveNote = async () => {
     try {
-      await addNote({
-        workspaceId: activeWriteWsId,
-        folder: isPrivate ? 'Private' : noteFolder,
-        title,
-        body,
-        tags: parseTagsInput(tagsRaw),
-        isPrivate,
-      });
-      setTitle('');
-      setBody('');
-      setTagsRaw('');
-      setIsPrivate(false);
-      setCreateOpen(false);
+      setFormError(null);
+      if (editingNoteId !== null) {
+        await updateNote(editingNoteId, {
+          title,
+          body,
+          folder: isPrivate ? 'Private' : noteFolder,
+          tags: parseTagsInput(tagsRaw),
+          isPrivate,
+        });
+        setBanner({ tone: 'success', text: 'Note updated.' });
+      } else {
+        await addNote({
+          workspaceId: activeWriteWsId,
+          folder: isPrivate ? 'Private' : noteFolder,
+          title,
+          body,
+          tags: parseTagsInput(tagsRaw),
+          isPrivate,
+        });
+        setBanner({ tone: 'success', text: 'Note saved.' });
+      }
+      setFormOpen(false);
     } catch (err) {
-      Alert.alert('Notes', err instanceof Error ? err.message : 'Save nahi ho paya');
+      setFormError(err instanceof Error ? err.message : 'Could not save note.');
     }
   };
 
@@ -114,7 +156,7 @@ export default function NotesScreen() {
             <Text style={[styles.cardTitle, { color: colors.ink }]}>Private Notes Unlocked</Text>
             <Pressable
               onPress={() => setPrivateRequested(true)}
-              style={[styles.saveBtn, { backgroundColor: colors.accent }]}
+              style={[styles.primaryPill, { backgroundColor: colors.accent }]}
             >
               <Text style={[styles.bodyStrong, { color: colors.onAccent }]}>Continue</Text>
             </Pressable>
@@ -126,48 +168,54 @@ export default function NotesScreen() {
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Knowledge Vault</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Notes</Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            if (privateUnlocked) {
-              setPrivateRequested(false);
-              lockVault();
-            } else {
-              setPrivateRequested(true);
-            }
-          }}
-          style={[styles.lockPill, { borderColor: colors.line, backgroundColor: colors.card }]}
-        >
-          {privateUnlocked ? (
-            <Unlock size={15} color={colors.ok} />
-          ) : (
-            <Lock size={15} color={colors.sun} />
-          )}
-          <Text style={[styles.captionStrong, { color: colors.ink }]}>
-            {privateUnlocked ? 'Unlocked' : `Private (${privateCount})`}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            void triggerLightHaptic();
-            setCreateOpen(true);
-          }}
-          style={[styles.addBtn, { backgroundColor: colors.accent }]}
-        >
-          <Plus size={18} color={colors.onAccent} />
-        </Pressable>
-      </View>
+      <AppHeader
+        subtitle="Knowledge Vault"
+        title={t('mod_notes_title')}
+        backLabel={t('common_back')}
+        rightSlot={
+          <>
+            <Pressable
+              onPress={() => {
+                if (privateUnlocked) {
+                  setPrivateRequested(false);
+                  lockVault();
+                } else {
+                  setPrivateRequested(true);
+                }
+              }}
+              style={[styles.lockPill, { borderColor: colors.line, backgroundColor: colors.card }]}
+            >
+              {privateUnlocked ? (
+                <Unlock size={14} color={colors.ok} />
+              ) : (
+                <Lock size={14} color={colors.sun} />
+              )}
+              <Text style={[styles.captionStrong, { color: colors.ink }]}>
+                {privateUnlocked ? 'Unlocked' : `Private (${privateCount})`}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                void triggerLightHaptic();
+                openCreateForm();
+              }}
+              accessibilityLabel="Add note"
+              style={[styles.addBtn, { backgroundColor: colors.accent }]}
+            >
+              <Plus size={18} color={colors.onAccent} />
+            </Pressable>
+          </>
+        }
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
-      {/* Search Bar */}
       <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <Search size={16} color={colors.mute} />
         <TextInput
@@ -179,7 +227,6 @@ export default function NotesScreen() {
         />
       </View>
 
-      {/* Folders */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -216,19 +263,19 @@ export default function NotesScreen() {
       </ScrollView>
 
       {visibleNotes.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-          <FileText size={26} color={colors.accent} />
-          <Text style={[styles.cardTitle, { color: colors.ink }]}>Koi Note nahi mila</Text>
-          <Text style={[styles.body, { color: colors.mute }]}>
-            Code snippets, SOPs, AI prompts ya personal notes save karo. Bank PIN/OTP kabhi mat
-            likhna!
-          </Text>
-        </View>
+        <EmptyState
+          icon={<FileText size={26} color={colors.accent} />}
+          title="No notes found"
+          description="Save code snippets, SOPs, prompts, or locked personal notes. Never store PINs or OTPs."
+          ctaLabel="New Note"
+          onCtaPress={openCreateForm}
+        />
       ) : (
         <View style={styles.stack}>
           {visibleNotes.map((note) => (
-            <View
+            <Pressable
               key={note.id}
+              onPress={() => openEditForm(note)}
               style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}
             >
               <View style={styles.rowBetween}>
@@ -246,23 +293,26 @@ export default function NotesScreen() {
                   <Pressable onPress={() => void togglePin(note.id)} hitSlop={8}>
                     <Pin size={16} color={note.pinned ? colors.accent : colors.mute} />
                   </Pressable>
+                  <Pressable onPress={() => openEditForm(note)} hitSlop={8}>
+                    <Pencil size={15} color={colors.mute} />
+                  </Pressable>
                   <Pressable
                     onPress={() => {
                       if (note.isPrivate) {
-                        Alert.alert(
-                          'Private Note',
-                          'Private notes ko quick share se block kiya gaya hai.'
-                        );
+                        setBanner({
+                          tone: 'info',
+                          text: 'Private notes cannot be shared externally.',
+                        });
                         return;
                       }
                       void Share.share({ message: `${note.title}\n\n${note.body}` });
                     }}
                     hitSlop={8}
                   >
-                    <Share2 size={16} color={colors.mute} />
+                    <Share2 size={15} color={colors.mute} />
                   </Pressable>
-                  <Pressable onPress={() => void deleteNote(note.id)} hitSlop={8}>
-                    <Trash2 size={16} color={colors.bad} />
+                  <Pressable onPress={() => setPendingDeleteId(note.id)} hitSlop={8}>
+                    <Trash2 size={15} color={colors.bad} />
                   </Pressable>
                 </View>
               </View>
@@ -271,128 +321,121 @@ export default function NotesScreen() {
                   {note.body}
                 </Text>
               ) : null}
-            </View>
+            </Pressable>
           ))}
         </View>
       )}
 
-      {/* Create Note Modal */}
-      <Modal visible={createOpen} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Naya Note</Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Note title"
-                placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={body}
-                onChangeText={setBody}
-                placeholder="Details, checklist, code snippet or prompt..."
-                placeholderTextColor={colors.mute}
-                multiline
-                style={[styles.textArea, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <TextInput
-                value={tagsRaw}
-                onChangeText={setTagsRaw}
-                placeholder="Tags (comma separated, e.g. react, deploy)"
-                placeholderTextColor={colors.mute}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <View style={styles.rowGapWrap}>
-                {DEFAULT_NOTE_FOLDERS.map((f) => (
-                  <Pressable
-                    key={f}
-                    onPress={() => {
-                      setNoteFolder(f);
-                      if (f === 'Private') setIsPrivate(true);
-                    }}
-                    style={[
-                      styles.chipPill,
-                      {
-                        backgroundColor: noteFolder === f ? colors.accent : colors.bg,
-                        borderColor: colors.line,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.captionStrong,
-                        { color: noteFolder === f ? colors.onAccent : colors.ink },
-                      ]}
-                    >
-                      {f}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.bodyStrong, { color: colors.ink }]}>
-                  Lock behind biometric/PIN (Private)
-                </Text>
-                <Switch value={isPrivate} onValueChange={setIsPrivate} />
-              </View>
-            </ScrollView>
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setCreateOpen(false)} style={styles.backBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSaveNote()}
-                style={[styles.saveBtn, { backgroundColor: colors.accent }]}
+      <FormSheet
+        visible={formOpen}
+        title={editingNoteId !== null ? 'Edit Note' : 'New Note'}
+        onClose={() => setFormOpen(false)}
+        errorText={formError}
+        onPrimaryPress={() => void handleSaveNote()}
+      >
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Note title"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={body}
+          onChangeText={setBody}
+          placeholder="Details, checklist, code snippet or prompt..."
+          placeholderTextColor={colors.mute}
+          multiline
+          style={[
+            styles.textArea,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <TextInput
+          value={tagsRaw}
+          onChangeText={setTagsRaw}
+          placeholder="Tags (comma separated)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.input,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <View style={styles.rowGapWrap}>
+          {DEFAULT_NOTE_FOLDERS.map((f) => (
+            <Pressable
+              key={f}
+              onPress={() => {
+                setNoteFolder(f);
+                if (f === 'Private') setIsPrivate(true);
+              }}
+              style={[
+                styles.chipPill,
+                {
+                  backgroundColor: noteFolder === f ? colors.accent : colors.bg,
+                  borderColor: colors.line,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.captionStrong,
+                  { color: noteFolder === f ? colors.onAccent : colors.ink },
+                ]}
               >
-                <Text style={[styles.bodyStrong, { color: colors.onAccent }]}>Save Note</Text>
-              </Pressable>
-            </View>
-          </View>
+                {f}
+              </Text>
+            </Pressable>
+          ))}
         </View>
-      </Modal>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.bodyStrong, { color: colors.ink }]}>Lock as Private note</Text>
+          <Switch
+            value={isPrivate}
+            onValueChange={setIsPrivate}
+            trackColor={{ false: colors.line, true: colors.accent }}
+          />
+        </View>
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteId !== null}
+        title={t('common_delete_title')}
+        message={t('common_delete_body')}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId !== null) void deleteNote(pendingDeleteId);
+          setPendingDeleteId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
   lockPill: {
     minHeight: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
   addBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.lg,
+  primaryPill: {
+    minHeight: 42,
+    paddingHorizontal: spacing.xl,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -401,7 +444,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     minHeight: 42,
@@ -411,16 +454,15 @@ const styles = StyleSheet.create({
   folderBar: { maxHeight: 42, marginBottom: spacing.md },
   folderContent: { gap: spacing.xs, alignItems: 'center' },
   chipPill: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
-  stack: { gap: spacing.md, marginBottom: spacing.xl },
-  stackSm: { gap: spacing.sm },
+  stack: { gap: spacing.sm, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -437,31 +479,17 @@ const styles = StyleSheet.create({
   },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowGapWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
-    maxHeight: '85%',
-  },
   unlockedNotice: { padding: spacing.lg, gap: spacing.md, alignItems: 'center' },
-  modalScroll: { maxHeight: 400 },
   input: {
-    minHeight: 42,
-    borderWidth: 1,
+    minHeight: 44,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   textArea: {
-    minHeight: 110,
-    borderWidth: 1,
+    minHeight: 120,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

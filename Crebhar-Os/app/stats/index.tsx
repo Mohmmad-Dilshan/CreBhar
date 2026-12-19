@@ -1,10 +1,11 @@
-import { useRouter } from 'expo-router';
-import { ArrowLeft, MoonStar, Sparkles } from 'lucide-react-native';
+import { MoonStar, Sparkles } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader } from '@/components/ui';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatLocalDateKey } from '@/core/utils/date';
 import { useFocusStore, summarizeFocusDay } from '@/features/focus';
@@ -20,7 +21,7 @@ const NIGHT_TIMES: { hour: number; minute: number; label: string }[] = [
 
 export default function StatsScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
 
   const habits = useHabitsStore((s) => s.habits);
   const logs = useHabitsStore((s) => s.logs);
@@ -51,15 +52,11 @@ export default function StatsScreen() {
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Weekly Insights</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Stats &amp; Review</Text>
-        </View>
-      </View>
+      <AppHeader
+        subtitle="Weekly Insights"
+        title={t('mod_stats_title')}
+        backLabel={t('common_back')}
+      />
 
       {/* Summary KPIs */}
       <View style={styles.kpiRow}>

@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import { agentMessages, getDb, type AgentMessageRowRecord, type CrebharDatabase } from '@/core/db';
 
@@ -56,6 +56,18 @@ export async function createAgentMessageRecord(
     .returning();
   if (!ins[0]) throw new Error('Agent message save nahi ho paya');
   return mapMsg(ins[0]);
+}
+
+export async function updateAgentMessageActionRecord(
+  id: number,
+  proposedAction: AgentProposedAction,
+  database?: CrebharDatabase
+): Promise<void> {
+  const db = database ?? (await getDb());
+  await db
+    .update(agentMessages)
+    .set({ intentJson: JSON.stringify(proposedAction) })
+    .where(eq(agentMessages.id, id));
 }
 
 export async function clearAgentMessagesRecord(database?: CrebharDatabase): Promise<void> {

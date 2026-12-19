@@ -98,6 +98,44 @@ export async function createProjectRecord(
   return mapProject(ins[0]);
 }
 
+export async function updateProjectRecord(
+  id: number,
+  patch: { name?: string; clientName?: string | null },
+  database?: CrebharDatabase
+): Promise<WorkProject | null> {
+  const db = database ?? (await getDb());
+  const nextName = patch.name !== undefined ? patch.name.trim() : undefined;
+  if (nextName !== undefined && !nextName) throw new Error('Project naam khali nahi ho sakta');
+  const upd = await db
+    .update(projects)
+    .set({
+      ...(nextName !== undefined ? { name: nextName } : {}),
+      ...(patch.clientName !== undefined ? { clientName: patch.clientName?.trim() || null } : {}),
+    })
+    .where(eq(projects.id, id))
+    .returning();
+  return upd[0] ? mapProject(upd[0]) : null;
+}
+
+export async function deleteProjectRecord(
+  id: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  await db.delete(timeEntries).where(eq(timeEntries.projectId, id));
+  const del = await db.delete(projects).where(eq(projects.id, id)).returning({ id: projects.id });
+  return del.length > 0;
+}
+
+export async function deleteWorkLogRecord(
+  id: number,
+  database?: CrebharDatabase
+): Promise<boolean> {
+  const db = database ?? (await getDb());
+  const del = await db.delete(workLogs).where(eq(workLogs.id, id)).returning({ id: workLogs.id });
+  return del.length > 0;
+}
+
 export async function updateProjectStatusRecord(
   id: number,
   status: ProjectStatus,

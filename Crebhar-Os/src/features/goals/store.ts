@@ -19,6 +19,16 @@ interface GoalsState {
 
   hydrate: () => Promise<void>;
   addGoal: (input: CreateGoalInput) => Promise<Goal>;
+  updateGoal: (
+    goalId: number,
+    patch: {
+      title?: string;
+      description?: string | null;
+      unit?: string;
+      targetValue?: number;
+      deadline?: string | null;
+    }
+  ) => Promise<void>;
   setGoalValue: (goalId: number, nextValue: number) => Promise<void>;
   setGoalStatus: (goalId: number, status: GoalStatus) => Promise<void>;
   deleteGoal: (goalId: number) => Promise<void>;
@@ -44,6 +54,15 @@ export const useGoalsStore = create<GoalsState>((set, get) => ({
     const created = await createGoalRecord(input);
     set((s) => ({ goals: [created, ...s.goals] }));
     return created;
+  },
+
+  updateGoal: async (goalId, patch) => {
+    const updated = await updateGoalValuesRecord(goalId, patch);
+    if (updated) {
+      set((s) => ({
+        goals: s.goals.map((g) => (g.id === goalId ? updated : g)),
+      }));
+    }
   },
 
   setGoalValue: async (goalId, nextValue) => {

@@ -1,6 +1,6 @@
 # ROADMAP — Crebhar (Unified Life OS)
 
-**Current version:** v2.1 — Complete App Feature Set Implemented (`v0.1`–`v2.1`); ready for physical Android phone APK build & 7-day daily-use QA (`docs/BUILD-APK.md`)
+**Current version:** v3.0.0 — Apple-grade cross-platform (`iOS` + `Android`) UI/UX overhaul, 4-language i18n (`English`, `Hinglish`, `हिन्दी`, `ગુજરાતી`), 5 themes (`Light`, `Dark`, `Midnight OLED`, `Cream`, `Auto`), new geometric brand icon, persisted Agent confirmations, full CRUD + `ConfirmSheet` across all modules, zero dev tags.
 
 Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real phone check (`360/390/430dp` + `768dp` tablet, Light/Dark/Cream) + checklist tick + `git tag v0.x.0`.
 
@@ -116,6 +116,21 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 
 - [x] **v2.0 — Offline Rules Agent:** Chat + voice UI, workspace-aware Hinglish intent parser across modules, confirm cards, vault search, print shortcuts
 - [x] **v2.1 — Optional LLM Agent:** Tool-calling over local DB, user API key in `expo-secure-store`, per-module toggles, strict privacy filtering (`docs/AGENT.md`)
+
+---
+
+## Part F — Production Polish (`v3.0.0`)
+
+- [x] **v3.0.0 — Apple-grade UI/UX, i18n, 5 Themes & End-to-End CRUD:**
+  - Removed all developer version tags (`Live in vX.X`, `NOT NULL`) and raw `Alert.alert` dialogs across the entire app
+  - New full-bleed obsidian-indigo geometric orbital `C` + spark icon set and matching `BrandLogo` SVG
+  - Shared Apple HIG component kit (`AppHeader`, `GroupedSection`, `ListRow`, `IconSquircle`, `EmptyState`, `InlineBanner`, `FormSheet`, `ConfirmSheet`) with bottom safe area + `KeyboardAvoidingView`
+  - 4-language i18n (`English`, `Hinglish`, `हिन्दी`, `ગુજરાતી`) persisted in AsyncStorage and live-switchable in Settings
+  - 5 themes including true-black OLED `Midnight`
+  - Fixed Agent `confirmed` SQLite persistence bug (prevents duplicate tasks/expenses across restarts)
+  - Replaced naive substring certification linking in Study with real Vault Document Picker `FormSheet`
+  - Full Edit + Delete + `ConfirmSheet` CRUD across Money, Notes, Ideas, Goals, Checklists, Habits, Study, Work, Travel, Home, Profile, and Vault
+  - Empty states added on every tab (including `Study → Jobs`)
 
 ---
 

@@ -1,20 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Check, Mic, Send, Settings, Shield, Sparkles, Trash2, X } from 'lucide-react-native';
+import { Check, Mic, Send, Settings, Shield, Sparkles, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { formatCurrentMonthYYYYMM, formatPaiseToInr } from '@/core/utils/currency';
 import { formatLocalDateKey } from '@/core/utils/date';
@@ -58,6 +50,7 @@ const PERMISSION_ROWS: { key: keyof LlmModulePermissions; label: string }[] = [
 
 export default function AgentScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
 
   const messages = useAgentStore((s) => s.messages);
@@ -75,6 +68,7 @@ export default function AgentScreen() {
   const tasks = useTasksStore((s) => s.tasks);
   const addTask = useTasksStore((s) => s.addTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
+  const showToast = useTasksStore((s) => s.showToast);
 
   const accounts = useMoneyStore((s) => s.accounts);
   const transactions = useMoneyStore((s) => s.transactions);
@@ -93,7 +87,15 @@ export default function AgentScreen() {
   const [busy, setBusy] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [llmModalOpen, setLlmModalOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [destructivePending, setDestructivePending] = useState<{
+    msgId: number;
+    action: AgentProposedAction;
+  } | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
+  const [banner, setBanner] = useState<{ tone: 'error' | 'success' | 'info'; text: string } | null>(
+    null
+  );
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -125,6 +127,7 @@ export default function AgentScreen() {
     if (!query || busy) return;
     setInput('');
     setBusy(true);
+    setBanner(null);
     void triggerLightHaptic();
 
     const activeMode = llmConfig.enabled && hasApiKey ? 'llm' : 'rules';
@@ -142,10 +145,10 @@ export default function AgentScreen() {
             rawContext: {
               permissions: llmConfig.permissions,
               activeWorkspaceName: activeWsName,
-              tasks: tasks.slice(0, 12).map((t) => ({
-                title: t.title,
-                dueAt: t.dueAt,
-                doneAt: t.doneAt,
+              tasks: tasks.slice(0, 12).map((item) => ({
+                title: item.title,
+                dueAt: item.dueAt,
+                doneAt: item.doneAt,
               })),
               moneySummary: {
                 incomeInr: formatPaiseToInr(moneySummary.incomePaise),
@@ -193,7 +196,7 @@ export default function AgentScreen() {
           });
           await appendMessage({
             role: 'assistant',
-            text: `[LLM fallback -> Offline Rules: ${err instanceof Error ? err.message : 'offline'}]\n${fallback.replyText}`,
+            text: `[Offline fallback: ${err instanceof Error ? err.message : 'unavailable'}]\n${fallback.replyText}`,
             proposedAction: fallback.proposedAction,
             mode: 'rules',
           });
@@ -222,6 +225,11 @@ export default function AgentScreen() {
         proposedAction: parsed.proposedAction,
         mode: 'rules',
       });
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not process your message.',
+      });
     } finally {
       setBusy(false);
     }
@@ -232,125 +240,126 @@ export default function AgentScreen() {
     const wsId =
       typeof p.workspaceId === 'number' ? p.workspaceId : (action.workspaceId ?? activeWriteWsId);
 
-    if (action.kind === 'create_task') {
-      await addTask({
-        title: String(p.title ?? action.title),
-        dayChoice: (typeof p.dayChoice === 'string' ? p.dayChoice : 'today') as DayChipChoice,
-        customDateKey: typeof p.dateKey === 'string' ? p.dateKey : null,
-        timeHHMM: typeof p.timeHHMM === 'string' ? p.timeHHMM : '09:00',
-        priority: p.priority === 0 || p.priority === 2 ? p.priority : 1,
-        alarmOn: Boolean(p.alarmOn),
-        repeatRule: typeof p.repeatRule === 'string' ? p.repeatRule : null,
-        workspaceId: wsId,
-        module: 'agent',
-      });
-    } else if (action.kind === 'create_transaction') {
-      const acc = accounts.find((a) => !a.archived);
-      if (!acc) {
-        Alert.alert('Account missing', 'Pehle Money me ek account banao.');
-        router.push('/money');
-        return;
+    try {
+      if (action.kind === 'create_task') {
+        await addTask({
+          title: String(p.title ?? action.title),
+          dayChoice: (typeof p.dayChoice === 'string' ? p.dayChoice : 'today') as DayChipChoice,
+          customDateKey: typeof p.dateKey === 'string' ? p.dateKey : null,
+          timeHHMM: typeof p.timeHHMM === 'string' ? p.timeHHMM : '09:00',
+          priority: p.priority === 0 || p.priority === 2 ? p.priority : 1,
+          alarmOn: Boolean(p.alarmOn),
+          repeatRule: typeof p.repeatRule === 'string' ? p.repeatRule : null,
+          workspaceId: wsId,
+          module: 'agent',
+        });
+      } else if (action.kind === 'create_transaction') {
+        const acc = accounts.find((a) => !a.archived);
+        if (!acc) {
+          setBanner({ tone: 'info', text: 'Create an account in Money first.' });
+          router.push('/money');
+          return;
+        }
+        await addTransaction({
+          workspaceId: wsId,
+          accountId: acc.id,
+          kind: p.kind === 'income' ? 'income' : 'expense',
+          amountPaise: Number(p.amountPaise ?? 100),
+          date: typeof p.date === 'string' ? p.date : formatLocalDateKey(new Date()),
+          note: typeof p.note === 'string' ? p.note : 'Assistant entry',
+          reimbursable: Boolean(p.reimbursable),
+        });
+      } else if (action.kind === 'log_study') {
+        const topic = String(p.topic ?? 'Study');
+        let targetSub = subjects.find((s) => s.name.toLowerCase().includes(topic.toLowerCase()));
+        if (!targetSub) {
+          targetSub = subjects[0] ?? (await addSubject({ workspaceId: wsId, name: topic }));
+        }
+        await logStudySession({
+          subjectId: targetSub.id,
+          durationMinutes: Number(p.durationMinutes ?? 30),
+          date: typeof p.date === 'string' ? p.date : formatLocalDateKey(new Date()),
+          topic,
+        });
+      } else if (action.kind === 'create_idea') {
+        await addIdea({
+          workspaceId: wsId,
+          title: String(p.title ?? action.title),
+          impact: 4,
+          effort: 2,
+          cost: 2,
+          speed: 4,
+          fit: 4,
+        });
+      } else if (action.kind === 'create_note') {
+        await addNote({
+          workspaceId: wsId,
+          title: String(p.title ?? 'Assistant Note'),
+          body: String(p.body ?? ''),
+        });
+      } else if (action.kind === 'open_vault_search') {
+        router.push('/vault');
+      } else if (action.kind === 'open_print_bundle') {
+        const csv = typeof p.docIdsCsv === 'string' ? p.docIdsCsv : '';
+        router.push(csv ? { pathname: '/vault/print', params: { docIds: csv } } : '/vault/print');
+      } else if (action.kind === 'delete_task' && typeof p.taskId === 'number') {
+        await deleteTask(p.taskId);
       }
-      await addTransaction({
-        workspaceId: wsId,
-        accountId: acc.id,
-        kind: p.kind === 'income' ? 'income' : 'expense',
-        amountPaise: Number(p.amountPaise ?? 100),
-        date: typeof p.date === 'string' ? p.date : formatLocalDateKey(new Date()),
-        note: typeof p.note === 'string' ? p.note : 'Agent entry',
-        reimbursable: Boolean(p.reimbursable),
-      });
-    } else if (action.kind === 'log_study') {
-      const topic = String(p.topic ?? 'Study');
-      let targetSub = subjects.find((s) => s.name.toLowerCase().includes(topic.toLowerCase()));
-      if (!targetSub) {
-        targetSub = subjects[0] ?? (await addSubject({ workspaceId: wsId, name: topic }));
-      }
-      await logStudySession({
-        subjectId: targetSub.id,
-        durationMinutes: Number(p.durationMinutes ?? 30),
-        date: typeof p.date === 'string' ? p.date : formatLocalDateKey(new Date()),
-        topic,
-      });
-    } else if (action.kind === 'create_idea') {
-      await addIdea({
-        workspaceId: wsId,
-        title: String(p.title ?? action.title),
-        impact: 4,
-        effort: 2,
-        cost: 2,
-        speed: 4,
-        fit: 4,
-      });
-    } else if (action.kind === 'create_note') {
-      await addNote({
-        workspaceId: wsId,
-        title: String(p.title ?? 'Agent Note'),
-        body: String(p.body ?? ''),
-      });
-    } else if (action.kind === 'open_vault_search') {
-      router.push('/vault');
-    } else if (action.kind === 'open_print_bundle') {
-      const csv = typeof p.docIdsCsv === 'string' ? p.docIdsCsv : '';
-      router.push(csv ? { pathname: '/vault/print', params: { docIds: csv } } : '/vault/print');
-    } else if (action.kind === 'delete_task' && typeof p.taskId === 'number') {
-      await deleteTask(p.taskId);
-    }
 
-    markActionConfirmed(msgId);
+      await markActionConfirmed(msgId);
+      showToast(t('agent_executed'));
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Action could not be completed.',
+      });
+    }
   };
 
   const handleConfirmAction = (msgId: number, action: AgentProposedAction) => {
     if (action.destructive) {
-      Alert.alert('Double Confirm Destructive Action', action.summary, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Yes, Execute',
-          style: 'destructive',
-          onPress: () => void performConfirmedAction(msgId, action),
-        },
-      ]);
+      setDestructivePending({ msgId, action });
       return;
     }
     void performConfirmedAction(msgId, action);
   };
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>
-            {llmConfig.enabled && hasApiKey
-              ? 'Layer 2: LLM + Privacy Filter'
-              : 'Layer 1: 100% Offline Rules'}
-          </Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Agent</Text>
-        </View>
-        <Pressable
-          onPress={() => setLlmModalOpen(true)}
-          style={[styles.iconPill, { backgroundColor: colors.card, borderColor: colors.line }]}
-        >
-          <Settings size={16} color={colors.accent} />
-          <Text style={[styles.captionStrong, { color: colors.ink }]}>
-            {llmConfig.enabled ? 'LLM ON' : 'Offline'}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() =>
-            Alert.alert('Clear Chat', 'Agent chat history clear karein?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Clear', style: 'destructive', onPress: () => void clearHistory() },
-            ])
-          }
-          style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
-        >
-          <Trash2 size={16} color={colors.mute} />
-        </Pressable>
-      </View>
+    <ScreenContainer withTabBar>
+      <AppHeader
+        showBack={false}
+        subtitle={llmConfig.enabled && hasApiKey ? t('agent_mode_llm') : t('agent_mode_offline')}
+        title={t('agent_title')}
+        rightSlot={
+          <>
+            <Pressable
+              onPress={() => setLlmModalOpen(true)}
+              style={[styles.iconPill, { backgroundColor: colors.card, borderColor: colors.line }]}
+            >
+              <Settings size={15} color={colors.accent} />
+              <Text style={[styles.captionStrong, { color: colors.ink }]}>
+                {llmConfig.enabled ? 'LLM' : 'Local'}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setClearConfirmOpen(true)}
+              accessibilityLabel={t('agent_clear_title')}
+              style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+            >
+              <Trash2 size={16} color={colors.mute} />
+            </Pressable>
+          </>
+        }
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
-      {/* Quick Prompts */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -368,19 +377,13 @@ export default function AgentScreen() {
         ))}
       </ScrollView>
 
-      {/* Messages */}
       <View style={styles.chatList}>
         {messages.length === 0 ? (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-            <Sparkles size={26} color={colors.accent} />
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>
-              Namaste! Main Crebhar Agent hoon
-            </Text>
-            <Text style={[styles.body, { color: colors.mute }]}>
-              Hinglish me kuch bhi bolo ya type karo: tasks + alarms, office petrol reimbursable,
-              study hours, ideas, vault search ya A4 print! Har write se pehle Confirm Card aayega.
-            </Text>
-          </View>
+          <EmptyState
+            icon={<Sparkles size={26} color={colors.accent} />}
+            title={t('agent_empty_title')}
+            description={t('agent_empty_body')}
+          />
         ) : (
           messages.map((m) => (
             <View
@@ -424,7 +427,7 @@ export default function AgentScreen() {
                   >
                     <Check size={14} color={colors.onAccent} />
                     <Text style={[styles.captionStrong, { color: colors.onAccent }]}>
-                      {m.proposedAction.confirmed ? 'Executed ✓' : 'Confirm & Run'}
+                      {m.proposedAction.confirmed ? t('agent_executed') : t('agent_confirm_run')}
                     </Text>
                   </Pressable>
                 </View>
@@ -434,7 +437,6 @@ export default function AgentScreen() {
         )}
       </View>
 
-      {/* Input Composer */}
       <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <Pressable
           onPress={() => setVoiceOpen(true)}
@@ -446,7 +448,7 @@ export default function AgentScreen() {
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="Bolo ya likho... (e.g. Office ka 500 petrol)"
+          placeholder={t('agent_input_placeholder')}
           placeholderTextColor={colors.mute}
           onSubmitEditing={() => void handleSend()}
           style={[styles.composerInput, { color: colors.ink }]}
@@ -471,108 +473,107 @@ export default function AgentScreen() {
         }}
       />
 
-      {/* Layer 2 Optional LLM + Strict Privacy Settings Modal */}
-      <Modal
+      <FormSheet
         visible={llmModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setLlmModalOpen(false)}
+        title="Private LLM Settings"
+        onClose={() => setLlmModalOpen(false)}
+        cancelLabel={t('common_close')}
       >
-        <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <View style={styles.rowBetween}>
-              <View style={styles.rowGap}>
-                <Shield size={18} color={colors.ok} />
-                <Text style={[styles.cardTitle, { color: colors.ink }]}>Optional LLM Mode</Text>
-              </View>
-              <Pressable onPress={() => setLlmModalOpen(false)}>
-                <X size={20} color={colors.ink} />
-              </Pressable>
-            </View>
-
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              <View style={styles.rowBetween}>
-                <View style={styles.flexOne}>
-                  <Text style={[styles.bodyStrong, { color: colors.ink }]}>
-                    Enable External LLM
-                  </Text>
-                  <Text style={[styles.caption, { color: colors.mute }]}>
-                    Default OFF. Key sirf SecureStore me rehti hai; raw docs/PIN/numbers kabhi nahi
-                    bheje jaate.
-                  </Text>
-                </View>
-                <Switch
-                  value={llmConfig.enabled}
-                  onValueChange={(enabled) => void updateLlmConfig({ ...llmConfig, enabled })}
-                />
-              </View>
-
-              <TextInput
-                value={apiKeyDraft}
-                onChangeText={setApiKeyDraft}
-                secureTextEntry
-                placeholder={
-                  hasApiKey ? 'API Key saved (type new to replace)' : 'Paste OpenAI/LLM API Key'
-                }
-                placeholderTextColor={colors.mute}
-                style={[styles.modalInput, { color: colors.ink, borderColor: colors.line }]}
-              />
-              <Pressable
-                onPress={() => {
-                  void updateApiKey(apiKeyDraft).then(() => {
-                    setApiKeyDraft('');
-                    Alert.alert('Saved', 'API key SecureStore me update ho gayi.');
-                  });
-                }}
-                style={[styles.smallBtn, { backgroundColor: colors.accentTint }]}
-              >
-                <Text style={[styles.captionStrong, { color: colors.accent }]}>
-                  {hasApiKey ? 'Update / Clear Key' : 'Save Key to SecureStore'}
-                </Text>
-              </Pressable>
-
-              <Text style={[styles.captionStrong, { color: colors.mute }]}>
-                Module Permissions (kya LLM padh sakta hai):
-              </Text>
-              {PERMISSION_ROWS.map((row) => (
-                <View key={row.key} style={styles.rowBetween}>
-                  <Text style={[styles.caption, { color: colors.ink, flex: 1 }]}>{row.label}</Text>
-                  <Switch
-                    value={llmConfig.permissions[row.key]}
-                    onValueChange={(val) =>
-                      void updateLlmConfig({
-                        ...llmConfig,
-                        permissions: { ...llmConfig.permissions, [row.key]: val },
-                      })
-                    }
-                  />
-                </View>
-              ))}
-            </ScrollView>
+        <View style={styles.rowBetween}>
+          <View style={styles.rowGap}>
+            <Shield size={18} color={colors.ok} />
+            <Text style={[styles.bodyStrong, { color: colors.ink }]}>Enable External LLM</Text>
           </View>
+          <Switch
+            value={llmConfig.enabled}
+            onValueChange={(enabled) => void updateLlmConfig({ ...llmConfig, enabled })}
+            trackColor={{ false: colors.line, true: colors.accent }}
+          />
         </View>
-      </Modal>
+        <Text style={[styles.caption, { color: colors.mute }]}>
+          Off by default. API key stays encrypted in device SecureStore. Raw IDs, documents, and
+          private notes are never sent.
+        </Text>
+
+        <TextInput
+          value={apiKeyDraft}
+          onChangeText={setApiKeyDraft}
+          secureTextEntry
+          placeholder={hasApiKey ? 'Key saved (enter new to replace)' : 'Paste OpenAI API Key'}
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+        <Pressable
+          onPress={() => {
+            void updateApiKey(apiKeyDraft).then(() => {
+              setApiKeyDraft('');
+              setBanner({ tone: 'success', text: 'API key updated in SecureStore.' });
+              setLlmModalOpen(false);
+            });
+          }}
+          style={[styles.smallBtn, { backgroundColor: colors.accentTint }]}
+        >
+          <Text style={[styles.captionStrong, { color: colors.accent }]}>
+            {hasApiKey ? 'Update / Clear Key' : 'Save Key to SecureStore'}
+          </Text>
+        </Pressable>
+
+        <Text style={[styles.captionStrong, { color: colors.mute, marginTop: spacing.xs }]}>
+          Allowed Context Modules
+        </Text>
+        {PERMISSION_ROWS.map((row) => (
+          <View key={row.key} style={styles.rowBetween}>
+            <Text style={[styles.caption, { color: colors.ink, flex: 1 }]}>{row.label}</Text>
+            <Switch
+              value={llmConfig.permissions[row.key]}
+              onValueChange={(val) =>
+                void updateLlmConfig({
+                  ...llmConfig,
+                  permissions: { ...llmConfig.permissions, [row.key]: val },
+                })
+              }
+              trackColor={{ false: colors.line, true: colors.accent }}
+            />
+          </View>
+        ))}
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={clearConfirmOpen}
+        title={t('agent_clear_title')}
+        message={t('agent_clear_body')}
+        onCancel={() => setClearConfirmOpen(false)}
+        onConfirm={() => {
+          void clearHistory();
+          setClearConfirmOpen(false);
+        }}
+      />
+
+      <ConfirmSheet
+        visible={destructivePending !== null}
+        title={t('common_confirm')}
+        message={destructivePending?.action.summary ?? ''}
+        confirmLabel="Run Action"
+        onCancel={() => setDestructivePending(null)}
+        onConfirm={() => {
+          const item = destructivePending;
+          setDestructivePending(null);
+          if (item) void performConfirmedAction(item.msgId, item.action);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
   iconPill: {
     minHeight: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -581,33 +582,26 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickBar: { maxHeight: 40, marginBottom: spacing.sm },
   quickContent: { gap: spacing.xs, alignItems: 'center' },
   quickChip: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
   chatList: { gap: spacing.sm, marginBottom: spacing.md },
-  card: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  cardTitle: { ...typography.title2 },
   body: { ...typography.body },
   bodyStrong: { ...typography.bodyStrong },
   caption: { ...typography.caption },
   captionStrong: { ...typography.caption, fontWeight: '600' },
   msgBubble: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
     gap: spacing.sm,
     maxWidth: '90%',
@@ -615,7 +609,7 @@ const styles = StyleSheet.create({
   userBubble: { alignSelf: 'flex-end' },
   botBubble: { alignSelf: 'flex-start' },
   confirmCard: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     padding: spacing.sm,
     gap: 4,
@@ -635,10 +629,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     padding: 6,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
   },
   micCircle: {
     width: 38,
@@ -660,16 +654,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
-    maxHeight: '85%',
-  },
-  modalScroll: { maxHeight: 400 },
-  stackSm: { gap: spacing.sm },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -678,14 +662,14 @@ const styles = StyleSheet.create({
   },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   modalInput: {
-    minHeight: 42,
-    borderWidth: 1,
+    minHeight: 44,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   smallBtn: {
-    minHeight: 38,
+    minHeight: 42,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

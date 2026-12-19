@@ -1,12 +1,10 @@
 import { useRouter } from 'expo-router';
 import {
-  AlertCircle,
   CheckCircle2,
   Clock,
   LayoutDashboard,
   Mic,
   Moon,
-  Plus,
   Sparkles,
   Sun,
   Sunrise,
@@ -19,6 +17,7 @@ import { ProgressRing } from '@/components/ProgressRing';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { TaskRow } from '@/components/TaskRow';
 import { ThemeButton } from '@/components/ThemeButton';
+import { EmptyState, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
 import {
   buildDailyBrief,
@@ -26,6 +25,7 @@ import {
   loadQuietHoursConfig,
   type QuietHoursConfig,
 } from '@/core/briefs';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import {
   formatCurrentMonthYYYYMM,
@@ -53,6 +53,7 @@ function RoutineBlockIcon({ groupKey, color }: { groupKey: TodayRoutineGroupKey;
 
 export default function TodayScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const tasks = useTasksStore((s) => s.tasks);
   const hydrated = useTasksStore((s) => s.hydrated);
@@ -98,7 +99,7 @@ export default function TodayScreen() {
         minutes: mins,
         workspaceId: activeWriteWsId,
       });
-      showToast(`Focus ${mins} min start ho gaya`);
+      showToast(`Focus ${mins} min started`);
       router.push('/focus');
       return;
     }
@@ -116,7 +117,7 @@ export default function TodayScreen() {
         date: formatLocalDateKey(new Date()),
         note: suggestion.moneyNote ?? suggestion.rawText,
       });
-      showToast(`Expense ₹${suggestion.moneyAmountRupees} save ho gaya`);
+      showToast(`Expense ₹${suggestion.moneyAmountRupees} saved`);
       return;
     }
     if (suggestion.taskSuggestion) {
@@ -130,7 +131,7 @@ export default function TodayScreen() {
         repeatRule: suggestion.taskSuggestion.repeatRule,
         workspaceId: activeWriteWsId,
       });
-      showToast('Voice se task save ho gaya');
+      showToast('Task saved from voice');
     }
   };
 
@@ -154,7 +155,10 @@ export default function TodayScreen() {
     [expandedWorkspaceIds, tasks]
   );
 
-  const doneToday = useMemo(() => todayTasks.filter((t) => t.doneAt !== null), [todayTasks]);
+  const doneToday = useMemo(
+    () => todayTasks.filter((tItem) => tItem.doneAt !== null),
+    [todayTasks]
+  );
 
   const hasAnyTodayOrOverdue = overdueTasks.length > 0 || todayTasks.length > 0;
 
@@ -221,15 +225,15 @@ export default function TodayScreen() {
   ]);
 
   return (
-    <ScreenContainer>
+    <ScreenContainer withTabBar>
       <View style={styles.header}>
         <View style={styles.headerTextWrap}>
           <Text style={[styles.dateText, { color: colors.mute }]}>
             {dateLabel} · {greeting}
           </Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Aaj</Text>
+          <Text style={[styles.title, { color: colors.ink }]}>{t('today_title')}</Text>
           <Text style={[styles.subtitle, { color: colors.mute }]}>
-            {todayPendingCount} baaki, {todayDoneCount} ho gaye
+            {t('today_pending_summary', { pending: todayPendingCount, done: todayDoneCount })}
           </Text>
         </View>
 
@@ -240,7 +244,7 @@ export default function TodayScreen() {
               setVoiceOpen(true);
             }}
             accessibilityLabel="Voice capture"
-            style={[styles.dashBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+            style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
           >
             <Mic size={18} color={colors.accent} />
           </Pressable>
@@ -249,8 +253,8 @@ export default function TodayScreen() {
               void triggerLightHaptic();
               router.push('/dashboard');
             }}
-            accessibilityLabel="Dashboard"
-            style={[styles.dashBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+            accessibilityLabel={t('mod_dashboard_title')}
+            style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
           >
             <LayoutDashboard size={18} color={colors.accent} />
           </Pressable>
@@ -261,16 +265,18 @@ export default function TodayScreen() {
 
       <WorkspaceSwitcher />
 
-      {/* Daily Brief Card */}
       <Pressable
-        onPress={() => setBriefExpanded((prev) => !prev)}
+        onPress={() => {
+          void triggerLightHaptic();
+          setBriefExpanded((prev) => !prev);
+        }}
         style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.line }]}
       >
         <View style={styles.briefHeader}>
           <Sparkles size={15} color={colors.accent} />
           <Text style={[styles.briefTitle, { color: colors.ink }]}>{dailyBrief.heading}</Text>
-          <Text style={[styles.briefBadge, { color: colors.mute }]}>
-            {dailyBrief.quietHoursActive ? 'Quiet mode' : briefExpanded ? 'Hide' : 'Details'}
+          <Text style={[styles.briefBadge, { color: colors.accent }]}>
+            {dailyBrief.quietHoursActive ? 'Quiet' : briefExpanded ? 'Hide' : 'Details'}
           </Text>
         </View>
         <Text style={[styles.briefSummary, { color: colors.mute }]}>{dailyBrief.summaryLine}</Text>
@@ -290,54 +296,28 @@ export default function TodayScreen() {
         ) : null}
       </Pressable>
 
-      {error ? (
-        <Pressable
-          onPress={clearError}
-          style={[styles.errorBanner, { backgroundColor: colors.card, borderColor: colors.bad }]}
-        >
-          <AlertCircle size={18} color={colors.bad} />
-          <Text style={[styles.errorText, { color: colors.bad }]}>{error}</Text>
-        </Pressable>
-      ) : null}
+      <InlineBanner tone="error" message={error} onDismiss={clearError} />
 
       {!hydrated ? (
         <View
-          style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.line }]}
+          style={[styles.loadingCard, { backgroundColor: colors.card, borderColor: colors.line }]}
         >
-          <Text style={[styles.emptySub, { color: colors.mute }]}>Tasks load ho rahe hain...</Text>
+          <Text style={[styles.briefSummary, { color: colors.mute }]}>{t('today_loading')}</Text>
         </View>
       ) : !hasAnyTodayOrOverdue ? (
-        <View
-          style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-        >
-          <CheckCircle2 size={30} color={colors.ok} />
-          <Text style={[styles.emptyTitle, { color: colors.ink }]}>Sab saaf</Text>
-          <Text style={[styles.emptySub, { color: colors.mute }]}>
-            Plus dabake Hinglish me likho jaise &quot;Kal subah 9 baje bill&quot; ya seedha task
-            jodo.
-          </Text>
-
-          <Pressable
-            onPress={() => {
-              void triggerLightHaptic();
-              openAddSheet('today');
-            }}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.ctaButton,
-              { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
-            ]}
-          >
-            <Plus size={18} color={colors.onAccent} strokeWidth={2.4} />
-            <Text style={[styles.ctaText, { color: colors.onAccent }]}>Pehla task jodo</Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          icon={<CheckCircle2 size={26} color={colors.ok} />}
+          title={t('today_empty_title')}
+          description={t('today_empty_body')}
+          ctaLabel={t('today_add_first')}
+          onCtaPress={() => openAddSheet('today')}
+        />
       ) : (
         <>
           {overdueTasks.length > 0 ? (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: colors.bad }]}>
-                Pichhla baaki ({overdueTasks.length})
+                {t('today_overdue').toUpperCase()} ({overdueTasks.length})
               </Text>
               {overdueTasks.map((task) => (
                 <TaskRow
@@ -357,7 +337,9 @@ export default function TodayScreen() {
             <View key={group.key} style={styles.section}>
               <View style={styles.routineHeader}>
                 <RoutineBlockIcon groupKey={group.key} color={colors.mute} />
-                <Text style={[styles.routineTitle, { color: colors.mute }]}>{group.title}</Text>
+                <Text style={[styles.routineTitle, { color: colors.mute }]}>
+                  {group.title.toUpperCase()}
+                </Text>
                 <Text style={[styles.routineCount, { color: colors.mute }]}>
                   {group.tasks.length}
                 </Text>
@@ -379,7 +361,7 @@ export default function TodayScreen() {
           {doneToday.length > 0 ? (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: colors.mute }]}>
-                Ho gaye ({doneToday.length})
+                {t('today_completed').toUpperCase()} ({doneToday.length})
               </Text>
               {doneToday.map((task) => (
                 <TaskRow
@@ -393,9 +375,7 @@ export default function TodayScreen() {
             </View>
           ) : null}
 
-          <Text style={[styles.swipeHint, { color: colors.mute }]}>
-            Tap se edit · Right swipe se done · Left swipe se delete
-          </Text>
+          <Text style={[styles.swipeHint, { color: colors.mute }]}>{t('today_hint')}</Text>
         </>
       )}
 
@@ -414,7 +394,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     gap: spacing.md,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
   headerTextWrap: {
     flex: 1,
@@ -436,40 +416,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  dashBtn: {
+  actionBtn: {
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   briefCard: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
     marginBottom: spacing.md,
     gap: 4,
   },
   briefHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   briefTitle: { ...typography.bodyStrong, flex: 1 },
-  briefBadge: { ...typography.caption },
+  briefBadge: { ...typography.caption, fontWeight: '600' },
   briefSummary: { ...typography.caption },
   briefBody: { marginTop: 4, gap: 3 },
   briefNudge: { ...typography.caption, fontWeight: '600' },
-  errorBanner: {
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    flexDirection: 'row',
+  loadingCard: {
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.xl,
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  errorText: {
-    ...typography.caption,
-    fontWeight: '600',
-    flex: 1,
   },
   section: {
     marginBottom: spacing.md,
@@ -492,34 +464,6 @@ const styles = StyleSheet.create({
   routineCount: {
     ...typography.caption,
     fontWeight: '600',
-  },
-  emptyCard: {
-    marginTop: spacing.md,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.xxl,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  emptyTitle: {
-    ...typography.title2,
-    marginTop: spacing.xs,
-  },
-  emptySub: {
-    ...typography.body,
-    textAlign: 'center',
-  },
-  ctaButton: {
-    marginTop: spacing.sm,
-    minHeight: spacing.minTouchTarget,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  ctaText: {
-    ...typography.bodyStrong,
   },
   swipeHint: {
     ...typography.caption,

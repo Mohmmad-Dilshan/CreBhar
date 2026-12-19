@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, ChevronLeft, FileCheck2, Printer, Share2, ShieldAlert } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { Check, Printer, Share2 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet } from '@/components/ui';
 import { VaultLockGate } from '@/components/VaultLockGate';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
@@ -37,7 +38,6 @@ const LAYOUT_OPTIONS: { id: PrintLayoutKind; title: string; subtitle: string }[]
 
 function PrintLabContent() {
   const { colors } = useTheme();
-  const router = useRouter();
   const params = useLocalSearchParams<{ docId?: string; docIds?: string }>();
 
   const documents = useVaultStore((s) => s.documents);
@@ -205,15 +205,11 @@ function PrintLabContent() {
 
   return (
     <ScreenContainer bottomInsetSpace={48}>
-      <Pressable onPress={() => router.back()} style={styles.backRow}>
-        <ChevronLeft size={20} color={colors.accent} />
-        <Text style={[styles.backText, { color: colors.accent }]}>Vault</Text>
-      </Pressable>
-
-      <Text style={[styles.title, { color: colors.ink }]}>Print &amp; PDF Lab</Text>
-      <Text style={[styles.subTitle, { color: colors.mute }]}>
-        A4 print-ready layouts · Optional security watermark
-      </Text>
+      <AppHeader
+        subtitle="A4 Print Layouts & Watermark"
+        title="Print & PDF Lab"
+        backLabel="Vault"
+      />
 
       <Text style={[styles.sectionTitle, { color: colors.mute }]}>1. Layout Chuno</Text>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
@@ -393,42 +389,19 @@ function PrintLabContent() {
         </Pressable>
       </View>
 
-      <Modal
+      <ConfirmSheet
         visible={confirmShareOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setConfirmShareOpen(false)}
-      >
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
-          <View
-            style={[styles.confirmCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <View style={[styles.warnIcon, { backgroundColor: colors.accentTint }]}>
-              <ShieldAlert size={24} color={colors.accent} />
-            </View>
-            <Text style={[styles.confirmTitle, { color: colors.ink }]}>
-              Share karne se pehle check karo
-            </Text>
-            <Text style={[styles.confirmBody, { color: colors.mute }]}>
-              {watermarkOn && watermarkPurpose.trim()
-                ? `Watermark active hai: "For ${watermarkPurpose.trim()} only". Kya PDF generate karke share karein?`
-                : 'Watermark OFF hai. Personal ID bina watermark ke share karne ja rahe ho — confirm karo.'}
-            </Text>
-            <View style={styles.confirmBtns}>
-              <Pressable onPress={() => setConfirmShareOpen(false)} style={styles.cancelBtn}>
-                <Text style={{ color: colors.mute, fontWeight: '600' }}>Ruko</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleConfirmedSharePdf()}
-                style={[styles.okBtn, { backgroundColor: colors.accent }]}
-              >
-                <FileCheck2 size={16} color={colors.onAccent} />
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Haan, Share karo</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        title="Confirm Before Sharing"
+        message={
+          watermarkOn && watermarkPurpose.trim()
+            ? `Watermark active: "For ${watermarkPurpose.trim()} only". Generate PDF and open share sheet?`
+            : 'Watermark is OFF. You are sharing personal documents without a purpose watermark. Continue?'
+        }
+        confirmLabel="Share PDF"
+        destructive={false}
+        onCancel={() => setConfirmShareOpen(false)}
+        onConfirm={() => void handleConfirmedSharePdf()}
+      />
     </ScreenContainer>
   );
 }

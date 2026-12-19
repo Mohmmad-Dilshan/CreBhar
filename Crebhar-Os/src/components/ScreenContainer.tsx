@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing, useTheme } from '@/core/theme';
 
@@ -8,32 +8,56 @@ interface ScreenContainerProps {
   children: ReactNode;
   scroll?: boolean;
   bottomInsetSpace?: number;
+  withTabBar?: boolean;
 }
 
 export function ScreenContainer({
   children,
   scroll = true,
-  bottomInsetSpace = 112,
+  bottomInsetSpace,
+  withTabBar = false,
 }: ScreenContainerProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const resolvedBottom =
+    bottomInsetSpace ??
+    (withTabBar ? 112 + Math.max(0, insets.bottom - 12) : Math.max(28, insets.bottom + 20));
 
   if (!scroll) {
     return (
-      <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
-        <View style={styles.inner}>{children}</View>
+      <SafeAreaView
+        edges={withTabBar ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
+        style={[styles.safe, { backgroundColor: colors.bg }]}
+      >
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.innerWrap}>
+            <View style={styles.inner}>{children}</View>
+          </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInsetSpace }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+    <SafeAreaView
+      edges={withTabBar ? ['top', 'left', 'right'] : ['top', 'left', 'right']}
+      style={[styles.safe, { backgroundColor: colors.bg }]}
+    >
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.inner}>{children}</View>
-      </ScrollView>
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: resolvedBottom }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.inner}>{children}</View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -42,8 +66,17 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
-  scrollContent: {
+  flex: {
+    flex: 1,
+  },
+  innerWrap: {
+    flex: 1,
     paddingTop: spacing.md,
+    paddingHorizontal: spacing.screenPadding,
+    alignItems: 'center',
+  },
+  scrollContent: {
+    paddingTop: spacing.sm,
     paddingHorizontal: spacing.screenPadding,
     alignItems: 'center',
   },

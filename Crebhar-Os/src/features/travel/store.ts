@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import {
   addTripItemRecord,
   createTripWithItemsRecord,
+  deleteTripItemRecord,
   deleteTripRecord,
   listTripsData,
   updateTripItemRecord,
@@ -38,6 +39,7 @@ interface TravelState {
   toggleTripItemDone: (itemId: number) => Promise<void>;
   linkTicketDocument: (itemId: number, documentId: number | null) => Promise<void>;
   cycleTripStatus: (tripId: number) => Promise<void>;
+  deleteTripItem: (itemId: number) => Promise<void>;
   deleteTrip: (tripId: number) => Promise<void>;
 }
 
@@ -93,6 +95,11 @@ export const useTravelStore = create<TravelState>((set, get) => ({
     if (upd) {
       set((s) => ({ trips: s.trips.map((t) => (t.id === tripId ? upd : t)) }));
     }
+  },
+
+  deleteTripItem: async (itemId) => {
+    const ok = await deleteTripItemRecord(itemId);
+    if (ok) set((s) => ({ items: s.items.filter((i) => i.id !== itemId) }));
   },
 
   deleteTrip: async (tripId) => {

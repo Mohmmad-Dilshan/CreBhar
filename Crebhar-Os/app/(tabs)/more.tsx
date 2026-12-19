@@ -19,13 +19,13 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ThemeButton } from '@/components/ThemeButton';
+import { AppHeader, GroupedSection, ListRow } from '@/components/ui';
+import { useI18n, type TranslationKey } from '@/core/i18n';
 import { useModuleTogglesStore, type OptionalModuleId } from '@/core/storage/moduleToggles';
-import { radius, spacing, typography, useTheme } from '@/core/theme';
-import { triggerLightHaptic } from '@/core/utils/haptics';
+import { useTheme } from '@/core/theme';
 
 type LiveRoute =
   | '/dashboard'
@@ -46,300 +46,262 @@ type LiveRoute =
   | '/home'
   | '/(tabs)/agent';
 
-interface HubTile {
+type TintTone = 'accent' | 'ok' | 'sun' | 'bad' | 'mute';
+
+interface HubItem {
   id: string;
   toggleKey?: OptionalModuleId;
-  title: string;
-  subtitle: string;
-  badge: string;
-  route?: LiveRoute;
+  titleKey: TranslationKey;
+  subKey: TranslationKey;
+  tone: TintTone;
+  route: LiveRoute;
   renderIcon: (color: string) => ReactNode;
 }
 
-const TILES: HubTile[] = [
+interface HubGroup {
+  id: string;
+  titleKey: TranslationKey;
+  items: HubItem[];
+}
+
+const HUB_GROUPS: HubGroup[] = [
   {
-    id: 'dashboard',
-    title: 'Dashboard',
-    subtitle: 'Workspace overview & alerts',
-    badge: 'Live in v1.0',
-    route: '/dashboard',
-    renderIcon: (c) => <LayoutDashboard size={20} color={c} />,
+    id: 'overview',
+    titleKey: 'more_section_overview',
+    items: [
+      {
+        id: 'dashboard',
+        titleKey: 'mod_dashboard_title',
+        subKey: 'mod_dashboard_sub',
+        tone: 'accent',
+        route: '/dashboard',
+        renderIcon: (c) => <LayoutDashboard size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'stats',
+        toggleKey: 'habits',
+        titleKey: 'mod_stats_title',
+        subKey: 'mod_stats_sub',
+        tone: 'ok',
+        route: '/stats',
+        renderIcon: (c) => <BarChart3 size={18} color={c} strokeWidth={2.2} />,
+      },
+    ],
+  },
+  {
+    id: 'finance',
+    titleKey: 'more_section_finance',
+    items: [
+      {
+        id: 'money',
+        toggleKey: 'money',
+        titleKey: 'mod_money_title',
+        subKey: 'mod_money_sub',
+        tone: 'ok',
+        route: '/money',
+        renderIcon: (c) => <Wallet size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'work',
+        toggleKey: 'work',
+        titleKey: 'mod_work_title',
+        subKey: 'mod_work_sub',
+        tone: 'accent',
+        route: '/work',
+        renderIcon: (c) => <Briefcase size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'study',
+        toggleKey: 'study',
+        titleKey: 'mod_study_title',
+        subKey: 'mod_study_sub',
+        tone: 'sun',
+        route: '/study',
+        renderIcon: (c) => <BookOpen size={18} color={c} strokeWidth={2.2} />,
+      },
+    ],
+  },
+  {
+    id: 'life',
+    titleKey: 'more_section_life',
+    items: [
+      {
+        id: 'goals',
+        toggleKey: 'goals',
+        titleKey: 'mod_goals_title',
+        subKey: 'mod_goals_sub',
+        tone: 'accent',
+        route: '/goals',
+        renderIcon: (c) => <Target size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'habits',
+        toggleKey: 'habits',
+        titleKey: 'mod_habits_title',
+        subKey: 'mod_habits_sub',
+        tone: 'sun',
+        route: '/habits',
+        renderIcon: (c) => <Flame size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'focus',
+        titleKey: 'mod_focus_title',
+        subKey: 'mod_focus_sub',
+        tone: 'bad',
+        route: '/focus',
+        renderIcon: (c) => <Timer size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'ideas',
+        toggleKey: 'ideas',
+        titleKey: 'mod_ideas_title',
+        subKey: 'mod_ideas_sub',
+        tone: 'sun',
+        route: '/ideas',
+        renderIcon: (c) => <Lightbulb size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'notes',
+        toggleKey: 'notes',
+        titleKey: 'mod_notes_title',
+        subKey: 'mod_notes_sub',
+        tone: 'accent',
+        route: '/notes',
+        renderIcon: (c) => <FileText size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'travel',
+        toggleKey: 'travel',
+        titleKey: 'mod_travel_title',
+        subKey: 'mod_travel_sub',
+        tone: 'ok',
+        route: '/travel',
+        renderIcon: (c) => <Plane size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'home',
+        toggleKey: 'home',
+        titleKey: 'mod_home_title',
+        subKey: 'mod_home_sub',
+        tone: 'sun',
+        route: '/home',
+        renderIcon: (c) => <Home size={18} color={c} strokeWidth={2.2} />,
+      },
+    ],
   },
   {
     id: 'vault',
-    title: 'Document Vault',
-    subtitle: 'Docs, biometric lock, timeline',
-    badge: 'Live in v0.5',
-    route: '/vault',
-    renderIcon: (c) => <Shield size={20} color={c} />,
+    titleKey: 'more_section_vault',
+    items: [
+      {
+        id: 'vault',
+        titleKey: 'mod_vault_title',
+        subKey: 'mod_vault_sub',
+        tone: 'accent',
+        route: '/vault',
+        renderIcon: (c) => <Shield size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'checklists',
+        toggleKey: 'checklists',
+        titleKey: 'mod_checklists_title',
+        subKey: 'mod_checklists_sub',
+        tone: 'ok',
+        route: '/checklists',
+        renderIcon: (c) => <ClipboardCheck size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'profile',
+        titleKey: 'mod_profile_title',
+        subKey: 'mod_profile_sub',
+        tone: 'mute',
+        route: '/profile',
+        renderIcon: (c) => <User size={18} color={c} strokeWidth={2.2} />,
+      },
+    ],
   },
   {
-    id: 'profile',
-    title: 'Profile',
-    subtitle: 'Photo, info, quick share',
-    badge: 'Live in v0.5',
-    route: '/profile',
-    renderIcon: (c) => <User size={20} color={c} />,
-  },
-  {
-    id: 'settings',
-    title: 'Settings',
-    subtitle: 'Theme, alarm, security',
-    badge: 'Live',
-    route: '/settings',
-    renderIcon: (c) => <Settings size={20} color={c} />,
-  },
-  {
-    id: 'money',
-    toggleKey: 'money',
-    title: 'Money',
-    subtitle: 'Workspaces, ledger, bills',
-    badge: 'Live in v0.7',
-    route: '/money',
-    renderIcon: (c) => <Wallet size={20} color={c} />,
-  },
-  {
-    id: 'goals',
-    toggleKey: 'goals',
-    title: 'Goals & Milestones',
-    subtitle: 'Targets, milestones, tasks',
-    badge: 'Live in v0.8',
-    route: '/goals',
-    renderIcon: (c) => <Target size={20} color={c} />,
-  },
-  {
-    id: 'ideas',
-    toggleKey: 'ideas',
-    title: 'Idea Bank',
-    subtitle: 'Score formula, convert',
-    badge: 'Live in v0.9',
-    route: '/ideas',
-    renderIcon: (c) => <Lightbulb size={20} color={c} />,
-  },
-  {
-    id: 'notes',
-    toggleKey: 'notes',
-    title: 'Notes Vault',
-    subtitle: 'Folders, tags, private lock',
-    badge: 'Live in v0.9',
-    route: '/notes',
-    renderIcon: (c) => <FileText size={20} color={c} />,
-  },
-  {
-    id: 'checklists',
-    toggleKey: 'checklists',
-    title: 'Doc Checklists',
-    subtitle: 'Job, KYC, Travel, Print',
-    badge: 'Live in v0.9',
-    route: '/checklists',
-    renderIcon: (c) => <ClipboardCheck size={20} color={c} />,
-  },
-  {
-    id: 'focus',
-    title: 'Focus Timer',
-    subtitle: '25 / 50 / 5 Pomodoro + alarm',
-    badge: 'Live in v1.1',
-    route: '/focus',
-    renderIcon: (c) => <Timer size={20} color={c} />,
-  },
-  {
-    id: 'habits',
-    toggleKey: 'habits',
-    title: 'Habits',
-    subtitle: 'Streaks, daily check-offs',
-    badge: 'Live in v1.2',
-    route: '/habits',
-    renderIcon: (c) => <Flame size={20} color={c} />,
-  },
-  {
-    id: 'stats',
-    toggleKey: 'habits',
-    title: 'Stats & Review',
-    subtitle: 'Weekly charts, night review',
-    badge: 'Live in v1.2',
-    route: '/stats',
-    renderIcon: (c) => <BarChart3 size={20} color={c} />,
-  },
-  {
-    id: 'study',
-    toggleKey: 'study',
-    title: 'Study & Career',
-    subtitle: 'Subjects, exams, certs',
-    badge: 'Live in v1.3',
-    route: '/study',
-    renderIcon: (c) => <BookOpen size={20} color={c} />,
-  },
-  {
-    id: 'work',
-    toggleKey: 'work',
-    title: 'Work & Projects',
-    subtitle: 'Kanban, timer, work logs',
-    badge: 'Live in v1.4',
-    route: '/work',
-    renderIcon: (c) => <Briefcase size={20} color={c} />,
-  },
-  {
-    id: 'travel',
-    toggleKey: 'travel',
-    title: 'Travel',
-    subtitle: 'Trips, packing, tickets',
-    badge: 'Live in v1.5',
-    route: '/travel',
-    renderIcon: (c) => <Plane size={20} color={c} />,
-  },
-  {
-    id: 'home',
-    toggleKey: 'home',
-    title: 'Personal & Home',
-    subtitle: 'Grocery, chores, warranties',
-    badge: 'Live in v1.6',
-    route: '/home',
-    renderIcon: (c) => <Home size={20} color={c} />,
-  },
-  {
-    id: 'agent',
-    toggleKey: 'agent',
-    title: 'Personal Agent',
-    subtitle: 'Offline rules + optional LLM',
-    badge: 'Live in v2.0–2.1',
-    route: '/(tabs)/agent',
-    renderIcon: (c) => <Sparkles size={20} color={c} />,
+    id: 'system',
+    titleKey: 'more_section_system',
+    items: [
+      {
+        id: 'agent',
+        toggleKey: 'agent',
+        titleKey: 'tab_agent',
+        subKey: 'agent_empty_body',
+        tone: 'accent',
+        route: '/(tabs)/agent',
+        renderIcon: (c) => <Sparkles size={18} color={c} strokeWidth={2.2} />,
+      },
+      {
+        id: 'settings',
+        titleKey: 'mod_settings_title',
+        subKey: 'mod_settings_sub',
+        tone: 'mute',
+        route: '/settings',
+        renderIcon: (c) => <Settings size={18} color={c} strokeWidth={2.2} />,
+      },
+    ],
   },
 ];
 
 export default function MoreScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const toggles = useModuleTogglesStore((s) => s.toggles);
-  const visibleTiles = TILES.filter((t) => !t.toggleKey || toggles[t.toggleKey]);
+
+  const toneColor = (tone: TintTone) => {
+    if (tone === 'ok') return colors.ok;
+    if (tone === 'sun') return colors.sun;
+    if (tone === 'bad') return colors.bad;
+    if (tone === 'mute') return colors.ink;
+    return colors.accent;
+  };
+
+  const toneBg = (tone: TintTone) => {
+    if (tone === 'ok') return `${colors.ok}1F`;
+    if (tone === 'sun') return `${colors.sun}1F`;
+    if (tone === 'bad') return `${colors.bad}1F`;
+    if (tone === 'mute') return colors.line;
+    return colors.accentTint;
+  };
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Life OS modules</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>More</Text>
-        </View>
-        <ThemeButton />
-      </View>
+    <ScreenContainer withTabBar>
+      <AppHeader
+        showBack={false}
+        subtitle={t('more_eyebrow')}
+        title={t('more_title')}
+        rightSlot={<ThemeButton />}
+      />
 
-      <View style={styles.grid}>
-        {visibleTiles.map((tile) => {
-          const isActive = Boolean(tile.route);
-          return (
-            <Pressable
-              key={tile.id}
-              disabled={!tile.route}
-              onPress={() => {
-                if (!tile.route) return;
-                void triggerLightHaptic();
-                router.push(tile.route);
-              }}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.tile,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: isActive ? colors.accent : colors.line,
-                  opacity: isActive ? (pressed ? 0.8 : 1) : 0.72,
-                },
-              ]}
-            >
-              <View style={styles.tileTop}>
-                <View
-                  style={[
-                    styles.iconCircle,
-                    { backgroundColor: isActive ? colors.accentTint : colors.bg },
-                  ]}
-                >
-                  {tile.renderIcon(isActive ? colors.accent : colors.mute)}
-                </View>
-                <View
-                  style={[
-                    styles.badge,
-                    { backgroundColor: isActive ? colors.accentTint : colors.bg },
-                  ]}
-                >
-                  <Text
-                    style={[styles.badgeText, { color: isActive ? colors.accent : colors.mute }]}
-                  >
-                    {tile.badge}
-                  </Text>
-                </View>
-              </View>
+      {HUB_GROUPS.map((group) => {
+        const visibleItems = group.items.filter(
+          (item) => !item.toggleKey || toggles[item.toggleKey]
+        );
+        if (visibleItems.length === 0) return null;
 
-              <View>
-                <Text style={[styles.tileTitle, { color: colors.ink }]}>{tile.title}</Text>
-                <Text style={[styles.tileSub, { color: colors.mute }]}>{tile.subtitle}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+        return (
+          <GroupedSection key={group.id} title={t(group.titleKey)}>
+            {visibleItems.map((item, idx) => {
+              const fg = toneColor(item.tone);
+              return (
+                <ListRow
+                  key={item.id}
+                  icon={item.renderIcon(fg)}
+                  iconBg={toneBg(item.tone)}
+                  title={t(item.titleKey)}
+                  subtitle={item.id === 'agent' ? t('agent_mode_offline') : t(item.subKey)}
+                  showChevron
+                  showDivider={idx < visibleItems.length - 1}
+                  onPress={() => router.push(item.route)}
+                />
+              );
+            })}
+          </GroupedSection>
+        );
+      })}
     </ScreenContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginBottom: spacing.xl,
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  eyebrow: {
-    ...typography.caption,
-  },
-  title: {
-    ...typography.largeTitle,
-    marginTop: 2,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  tile: {
-    width: '48%',
-    flexGrow: 1,
-    minWidth: 148,
-    minHeight: 126,
-    borderRadius: radius.cardLg,
-    borderWidth: 1,
-    padding: spacing.lg,
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  tileTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  tileTitle: {
-    ...typography.bodyStrong,
-  },
-  tileSub: {
-    ...typography.caption,
-    marginTop: 2,
-  },
-});

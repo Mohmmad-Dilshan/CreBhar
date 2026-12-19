@@ -55,15 +55,28 @@ export async function createHomeItemRecord(
 
 export async function updateHomeItemRecord(
   id: number,
-  patch: { done?: boolean; documentId?: number | null },
+  patch: {
+    done?: boolean;
+    documentId?: number | null;
+    title?: string;
+    quantityOrCadence?: string | null;
+    dueDate?: string | null;
+  },
   database?: CrebharDatabase
 ): Promise<HomeItem | null> {
   const db = database ?? (await getDb());
+  const nextTitle = patch.title !== undefined ? patch.title.trim() : undefined;
+  if (nextTitle !== undefined && !nextTitle) throw new Error('Item naam likho');
   const upd = await db
     .update(homeItems)
     .set({
       ...(patch.done !== undefined ? { done: patch.done } : {}),
       ...(patch.documentId !== undefined ? { documentId: patch.documentId } : {}),
+      ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+      ...(patch.quantityOrCadence !== undefined
+        ? { quantityOrCadence: patch.quantityOrCadence?.trim() || null }
+        : {}),
+      ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate?.trim() || null } : {}),
     })
     .where(eq(homeItems.id, id))
     .returning();

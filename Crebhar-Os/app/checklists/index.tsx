@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   CheckCircle2,
   Circle,
   ClipboardCheck,
@@ -8,22 +7,16 @@ import {
   Link2,
   Plus,
   Printer,
+  Shield,
   Trash2,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import {
@@ -38,6 +31,7 @@ import { expandWorkspaceIds, useWorkspacesStore } from '@/features/workspaces';
 
 export default function ChecklistsScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const checklists = useChecklistsStore((s) => s.checklists);
   const items = useChecklistsStore((s) => s.items);
@@ -45,6 +39,7 @@ export default function ChecklistsScreen() {
   const addItem = useChecklistsStore((s) => s.addItem);
   const toggleItemDone = useChecklistsStore((s) => s.toggleItemDone);
   const linkDocument = useChecklistsStore((s) => s.linkDocument);
+  const deleteItem = useChecklistsStore((s) => s.deleteItem);
   const deleteChecklist = useChecklistsStore((s) => s.deleteChecklist);
 
   const documents = useVaultStore((s) => s.documents);
@@ -55,6 +50,9 @@ export default function ChecklistsScreen() {
   const [linkItemTargetId, setLinkItemTargetId] = useState<number | null>(null);
   const [customTitle, setCustomTitle] = useState('');
   const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [pendingDeleteChecklistId, setPendingDeleteChecklistId] = useState<number | null>(null);
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -90,10 +88,12 @@ export default function ChecklistsScreen() {
       templateKind: tpl.kind,
       initialItems: tpl.items,
     });
+    setBanner({ tone: 'success', text: `Created "${tpl.title}" checklist.` });
   };
 
   const handleCreateCustom = async () => {
     try {
+      setFormError(null);
       await createChecklist({
         workspaceId: activeWriteWsId,
         title: customTitle,
@@ -102,8 +102,9 @@ export default function ChecklistsScreen() {
       });
       setCustomTitle('');
       setCustomModalOpen(false);
+      setBanner({ tone: 'success', text: 'Custom checklist created.' });
     } catch (err) {
-      Alert.alert('Checklist', err instanceof Error ? err.message : 'Create nahi ho paya');
+      setFormError(err instanceof Error ? err.message : 'Could not create checklist.');
     }
   };
 
@@ -116,27 +117,32 @@ export default function ChecklistsScreen() {
 
   return (
     <ScreenContainer>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <ArrowLeft size={20} color={colors.ink} />
-        </Pressable>
-        <View style={styles.flexOne}>
-          <Text style={[styles.eyebrow, { color: colors.mute }]}>Vault Readiness</Text>
-          <Text style={[styles.title, { color: colors.ink }]}>Doc Checklists</Text>
-        </View>
-        <Pressable
-          onPress={() => setCustomModalOpen(true)}
-          style={[styles.addBtn, { backgroundColor: colors.accent }]}
-        >
-          <Plus size={18} color={colors.onAccent} />
-          <Text style={[styles.btnText, { color: colors.onAccent }]}>Custom</Text>
-        </Pressable>
-      </View>
+      <AppHeader
+        subtitle="Vault Readiness"
+        title={t('mod_checklists_title')}
+        backLabel={t('common_back')}
+        rightSlot={
+          <Pressable
+            onPress={() => {
+              setFormError(null);
+              setCustomModalOpen(true);
+            }}
+            style={[styles.addBtn, { backgroundColor: colors.accent }]}
+          >
+            <Plus size={18} color={colors.onAccent} />
+          </Pressable>
+        }
+      />
+
+      <InlineBanner
+        tone={banner?.tone}
+        message={banner?.text ?? null}
+        onDismiss={() => setBanner(null)}
+      />
 
       <WorkspaceSwitcher />
 
-      {/* Template Quick Creator */}
-      <Text style={[styles.sectionSmall, { color: colors.mute }]}>1-Tap Templates:</Text>
+      <Text style={[styles.sectionSmall, { color: colors.mute }]}>TEMPLATES</Text>
       <View style={styles.tplRow}>
         {CHECKLIST_TEMPLATES.map((tpl) => (
           <Pressable
@@ -151,14 +157,13 @@ export default function ChecklistsScreen() {
       </View>
 
       {scopedChecklists.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-          <ClipboardCheck size={28} color={colors.accent} />
-          <Text style={[styles.cardTitle, { color: colors.ink }]}>Ready-to-Print Packets</Text>
-          <Text style={[styles.body, { color: colors.mute }]}>
-            Job, Bank KYC, Travel ya College Admission template pick karo, Vault docs link karo aur
-            ek tap me A4 bundle print karo!
-          </Text>
-        </View>
+        <EmptyState
+          icon={<ClipboardCheck size={26} color={colors.ok} />}
+          title="Ready-to-print doc packets"
+          description="Pick a Job, KYC, Travel, or Admission template, link Vault documents, and print an A4 bundle in one tap."
+          ctaLabel="Create Custom Checklist"
+          onCtaPress={() => setCustomModalOpen(true)}
+        />
       ) : (
         <View style={styles.stack}>
           {scopedChecklists.map((cl) => {
@@ -180,7 +185,7 @@ export default function ChecklistsScreen() {
                       {summary.warningCount > 0 ? ` · ${summary.warningCount} expiring` : ''}
                     </Text>
                   </View>
-                  <Pressable onPress={() => void deleteChecklist(cl.id)} hitSlop={8}>
+                  <Pressable onPress={() => setPendingDeleteChecklistId(cl.id)} hitSlop={8}>
                     <Trash2 size={16} color={colors.bad} />
                   </Pressable>
                 </View>
@@ -223,7 +228,7 @@ export default function ChecklistsScreen() {
                             <Text style={[styles.caption, { color: badgeColor }]}>
                               <FileCheck2 size={11} color={badgeColor} /> {readiness.docTitle}
                               {readiness.state === 'expired'
-                                ? ' (EXPIRED!)'
+                                ? ' (EXPIRED)'
                                 : readiness.state === 'expiring_soon'
                                   ? ` (${readiness.daysLeft}d left)`
                                   : ' (Ready)'}
@@ -235,10 +240,17 @@ export default function ChecklistsScreen() {
                         onPress={() => setLinkItemTargetId(item.id)}
                         style={[styles.linkDocBtn, { borderColor: colors.line }]}
                       >
-                        <Link2 size={14} color={colors.accent} />
+                        <Link2 size={13} color={colors.accent} />
                         <Text style={[styles.captionStrong, { color: colors.accent }]}>
-                          {item.documentId ? 'Change' : 'Link Doc'}
+                          {item.documentId ? 'Change' : 'Link'}
                         </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void deleteItem(item.id)}
+                        hitSlop={8}
+                        accessibilityLabel="Delete checklist item"
+                      >
+                        <Trash2 size={14} color={colors.mute} />
                       </Pressable>
                     </View>
                   );
@@ -250,7 +262,10 @@ export default function ChecklistsScreen() {
                     onChangeText={(txt) => setNewItemInputs((prev) => ({ ...prev, [cl.id]: txt }))}
                     placeholder="Add extra item..."
                     placeholderTextColor={colors.mute}
-                    style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
+                    style={[
+                      styles.inputInline,
+                      { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+                    ]}
                   />
                   <Pressable
                     onPress={() => void handleAddItem(cl.id)}
@@ -272,7 +287,7 @@ export default function ChecklistsScreen() {
                   >
                     <Printer size={16} color={colors.onAccent} />
                     <Text style={[styles.btnText, { color: colors.onAccent }]}>
-                      Print Linked Bundle A4 ({summary.linkedDocIds.length} docs)
+                      Print Bundle A4 ({summary.linkedDocIds.length} docs)
                     </Text>
                   </Pressable>
                 ) : null}
@@ -282,130 +297,110 @@ export default function ChecklistsScreen() {
         </View>
       )}
 
-      {/* Document Picker Modal */}
-      <Modal visible={linkItemTargetId !== null} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Attach Vault Document</Text>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.stackSm}>
-              <Pressable
-                onPress={() => {
-                  if (linkItemTargetId !== null) {
-                    void linkDocument(linkItemTargetId, null);
-                  }
-                  setLinkItemTargetId(null);
-                }}
-                style={[styles.docOption, { borderColor: colors.line }]}
-              >
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Unlink Document</Text>
-              </Pressable>
-              {documents.length === 0 ? (
-                <Text style={[styles.caption, { color: colors.mute }]}>
-                  Vault me pehle koi document add karo.
-                </Text>
-              ) : (
-                documents.map((doc) => (
-                  <Pressable
-                    key={doc.id}
-                    onPress={() => {
-                      if (linkItemTargetId !== null) {
-                        void linkDocument(linkItemTargetId, doc.id);
-                      }
-                      setLinkItemTargetId(null);
-                    }}
-                    style={[styles.docOption, { borderColor: colors.line }]}
-                  >
-                    <Text style={[styles.bodyStrong, { color: colors.ink }]}>{doc.title}</Text>
-                    <Text style={[styles.caption, { color: colors.mute }]}>
-                      {doc.docType}
-                      {doc.expiryDate ? ` · Exp ${doc.expiryDate}` : ''}
-                    </Text>
-                  </Pressable>
-                ))
-              )}
-            </ScrollView>
-            <Pressable onPress={() => setLinkItemTargetId(null)} style={styles.backBtn}>
-              <Text style={[styles.bodyStrong, { color: colors.mute }]}>Close</Text>
+      <FormSheet
+        visible={linkItemTargetId !== null}
+        title="Attach Vault Document"
+        onClose={() => setLinkItemTargetId(null)}
+        cancelLabel={t('common_close')}
+      >
+        <Pressable
+          onPress={() => {
+            if (linkItemTargetId !== null) void linkDocument(linkItemTargetId, null);
+            setLinkItemTargetId(null);
+          }}
+          style={[styles.docOption, { borderColor: colors.line, backgroundColor: colors.bg }]}
+        >
+          <Text style={[styles.bodyStrong, { color: colors.mute }]}>Unlink Document</Text>
+        </Pressable>
+        {documents.length === 0 ? (
+          <EmptyState
+            icon={<Shield size={24} color={colors.accent} />}
+            title="Vault is empty"
+            description="Add a document in Document Vault first, then link it here."
+            ctaLabel="Open Vault"
+            onCtaPress={() => {
+              setLinkItemTargetId(null);
+              router.push('/vault');
+            }}
+          />
+        ) : (
+          documents.map((doc) => (
+            <Pressable
+              key={doc.id}
+              onPress={() => {
+                if (linkItemTargetId !== null) void linkDocument(linkItemTargetId, doc.id);
+                setLinkItemTargetId(null);
+              }}
+              style={[styles.docOption, { borderColor: colors.line, backgroundColor: colors.bg }]}
+            >
+              <Text style={[styles.bodyStrong, { color: colors.ink }]}>{doc.title}</Text>
+              <Text style={[styles.caption, { color: colors.mute }]}>
+                {doc.docType}
+                {doc.expiryDate ? ` · Exp ${doc.expiryDate}` : ''}
+              </Text>
             </Pressable>
-          </View>
-        </View>
-      </Modal>
+          ))
+        )}
+      </FormSheet>
 
-      {/* Custom Checklist Modal */}
-      <Modal visible={customModalOpen} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Custom Doc Checklist</Text>
-            <TextInput
-              value={customTitle}
-              onChangeText={setCustomTitle}
-              placeholder="Checklist title (e.g. Passport Renewal)"
-              placeholderTextColor={colors.mute}
-              style={[styles.inputInline, { color: colors.ink, borderColor: colors.line }]}
-            />
-            <View style={styles.rowBetween}>
-              <Pressable onPress={() => setCustomModalOpen(false)} style={styles.backBtn}>
-                <Text style={[styles.bodyStrong, { color: colors.mute }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleCreateCustom()}
-                style={[styles.addBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={[styles.btnText, { color: colors.onAccent }]}>Create</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <FormSheet
+        visible={customModalOpen}
+        title="Custom Checklist"
+        onClose={() => setCustomModalOpen(false)}
+        errorText={formError}
+        onPrimaryPress={() => void handleCreateCustom()}
+      >
+        <TextInput
+          value={customTitle}
+          onChangeText={setCustomTitle}
+          placeholder="Checklist title (e.g. Passport Renewal)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.inputInline,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={pendingDeleteChecklistId !== null}
+        title={t('common_delete_title')}
+        message="This checklist and all its items will be permanently removed."
+        onCancel={() => setPendingDeleteChecklistId(null)}
+        onConfirm={() => {
+          if (pendingDeleteChecklistId !== null) void deleteChecklist(pendingDeleteChecklistId);
+          setPendingDeleteChecklistId(null);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  backBtn: {
-    minWidth: 40,
-    minHeight: 40,
+  flexOne: { flex: 1 },
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flexOne: { flex: 1 },
-  eyebrow: { ...typography.caption },
-  title: { ...typography.largeTitle },
-  addBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
   btnText: { ...typography.bodyStrong },
-  sectionSmall: { ...typography.caption, fontWeight: '600', marginBottom: spacing.xs },
+  sectionSmall: { ...typography.section, marginBottom: spacing.xs, marginLeft: spacing.xs },
   tplRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
   tplChip: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
-  stack: { gap: spacing.md, marginBottom: spacing.xl },
-  stackSm: { gap: spacing.sm },
+  stack: { gap: spacing.sm, marginBottom: spacing.xl },
   card: {
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },
@@ -426,11 +421,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.xs + 2,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   linkDocBtn: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
@@ -441,15 +436,15 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   inputInline: {
     flex: 1,
-    minHeight: 40,
-    borderWidth: 1,
+    minHeight: 42,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
   inlineBtn: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -463,22 +458,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginTop: spacing.xs,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalCard: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-    padding: spacing.lg,
-    gap: spacing.md,
-    maxHeight: '80%',
-  },
-  modalScroll: { maxHeight: 340 },
   docOption: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.sm,
     padding: spacing.md,
     gap: 2,

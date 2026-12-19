@@ -9,6 +9,7 @@ import {
   listHabitLogsRecords,
   listHabitsRecords,
   toggleHabitLogRecord,
+  updateHabitRecord,
 } from './repository';
 import type { Habit, HabitFrequency, HabitLog, NightReviewPrefs } from './types';
 
@@ -33,6 +34,10 @@ interface HabitsState {
     frequency?: HabitFrequency;
     reminderTime?: string | null;
   }) => Promise<Habit>;
+  updateHabit: (
+    habitId: number,
+    patch: { title?: string; frequency?: HabitFrequency }
+  ) => Promise<void>;
   toggleHabitForDate: (habitId: number, dateYYYYMMDD: string) => Promise<void>;
   deleteHabit: (habitId: number) => Promise<void>;
   configureNightReview: (params: {
@@ -75,6 +80,13 @@ export const useHabitsStore = create<HabitsState>((set, get) => ({
     const created = await createHabitRecord(input);
     set((s) => ({ habits: [...s.habits, created] }));
     return created;
+  },
+
+  updateHabit: async (habitId, patch) => {
+    const updated = await updateHabitRecord(habitId, patch);
+    if (updated) {
+      set((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? updated : h)) }));
+    }
   },
 
   toggleHabitForDate: async (habitId, dateYYYYMMDD) => {

@@ -9,8 +9,8 @@ import {
 import type { ResolvedTheme, ThemeColors } from '../src/core/theme/types';
 
 describe('theme tokens and resolution', () => {
-  it('supports exactly Light, Dark, Auto, Cream modes', () => {
-    expect(THEME_MODES).toEqual(['light', 'dark', 'auto', 'cream']);
+  it('supports Light, Dark, Midnight, Cream, and Auto modes', () => {
+    expect(THEME_MODES).toEqual(['light', 'dark', 'midnight', 'cream', 'auto']);
     for (const mode of THEME_MODES) {
       expect(THEME_LABELS[mode].title.length).toBeGreaterThan(0);
       expect(THEME_LABELS[mode].subtitle.length).toBeGreaterThan(0);
@@ -20,6 +20,7 @@ describe('theme tokens and resolution', () => {
   it('validates theme modes safely', () => {
     expect(isThemeMode('light')).toBe(true);
     expect(isThemeMode('dark')).toBe(true);
+    expect(isThemeMode('midnight')).toBe(true);
     expect(isThemeMode('auto')).toBe(true);
     expect(isThemeMode('cream')).toBe(true);
     expect(isThemeMode('neon')).toBe(false);
@@ -32,12 +33,13 @@ describe('theme tokens and resolution', () => {
     expect(resolveThemeMode('auto', 'light')).toBe('light');
     expect(resolveThemeMode('auto', null)).toBe('light');
     expect(resolveThemeMode('auto', undefined)).toBe('light');
+    expect(resolveThemeMode('midnight', 'light')).toBe('midnight');
     expect(resolveThemeMode('cream', 'dark')).toBe('cream');
     expect(resolveThemeMode('light', 'dark')).toBe('light');
     expect(resolveThemeMode('dark', 'light')).toBe('dark');
   });
 
-  it('defines all semantic color keys on light, dark, and cream palettes', () => {
+  it('defines all semantic color keys on all resolved palettes', () => {
     const requiredKeys: (keyof ThemeColors)[] = [
       'bg',
       'card',
@@ -58,13 +60,14 @@ describe('theme tokens and resolution', () => {
       'statusBarStyle',
     ];
 
-    const resolvedThemes: ResolvedTheme[] = ['light', 'dark', 'cream'];
+    const resolvedThemes: ResolvedTheme[] = ['light', 'dark', 'midnight', 'cream'];
     for (const themeName of resolvedThemes) {
       for (const key of requiredKeys) {
         expect(typeof palettes[themeName][key]).toBe('string');
         expect(palettes[themeName][key].length).toBeGreaterThan(0);
       }
     }
+    expect(palettes.midnight.bg).toBe('#000000');
   });
 
   it('enforces minimum 44dp touch target spacing constant', () => {

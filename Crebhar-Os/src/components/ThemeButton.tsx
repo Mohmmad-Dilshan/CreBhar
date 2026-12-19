@@ -1,20 +1,39 @@
-import { Check, Moon, Palette, Sun, SunMoon } from 'lucide-react-native';
+import { Check, Eclipse, Moon, Palette, Sun, SunMoon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { radius, spacing, THEME_LABELS, THEME_MODES, typography, useTheme } from '@/core/theme';
+import { useI18n } from '@/core/i18n';
+import { palettes, radius, spacing, THEME_MODES, typography, useTheme } from '@/core/theme';
 import type { ThemeMode } from '@/core/theme';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
 
 function ModeIcon({ mode, color, size = 20 }: { mode: ThemeMode; color: string; size?: number }) {
+  if (mode === 'midnight') return <Eclipse size={size} color={color} strokeWidth={2.1} />;
   if (mode === 'dark') return <Moon size={size} color={color} strokeWidth={2.1} />;
   if (mode === 'auto') return <SunMoon size={size} color={color} strokeWidth={2.1} />;
   if (mode === 'cream') return <Palette size={size} color={color} strokeWidth={2.1} />;
   return <Sun size={size} color={color} strokeWidth={2.1} />;
 }
 
+const THEME_TITLE_KEY = {
+  light: 'theme_light_title',
+  dark: 'theme_dark_title',
+  midnight: 'theme_midnight_title',
+  cream: 'theme_cream_title',
+  auto: 'theme_auto_title',
+} as const;
+
+const THEME_SUB_KEY = {
+  light: 'theme_light_sub',
+  dark: 'theme_dark_sub',
+  midnight: 'theme_midnight_sub',
+  cream: 'theme_cream_sub',
+  auto: 'theme_auto_sub',
+} as const;
+
 export function ThemeButton() {
   const { mode, colors, setMode } = useTheme();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   const handleOpen = () => {
@@ -33,7 +52,7 @@ export function ThemeButton() {
       <Pressable
         onPress={handleOpen}
         accessibilityRole="button"
-        accessibilityLabel={`Theme badlo, abhi ${THEME_LABELS[mode].title}`}
+        accessibilityLabel={`${t('settings_section_theme')}: ${t(THEME_TITLE_KEY[mode])}`}
         style={({ pressed }) => [
           styles.button,
           {
@@ -43,7 +62,7 @@ export function ThemeButton() {
           },
         ]}
       >
-        <ModeIcon mode={mode} color={colors.accent} size={20} />
+        <ModeIcon mode={mode} color={colors.accent} size={18} />
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -55,15 +74,14 @@ export function ThemeButton() {
             style={[styles.menuCard, { backgroundColor: colors.card, borderColor: colors.line }]}
             onPress={() => {}}
           >
-            <Text style={[styles.menuTitle, { color: colors.ink }]}>Theme chuno</Text>
-            <Text style={[styles.menuSubtitle, { color: colors.mute }]}>
-              Pasand save rahegi restart ke baad bhi
+            <Text style={[styles.menuTitle, { color: colors.ink }]}>
+              {t('settings_section_theme')}
             </Text>
 
             <View style={styles.optionsList}>
               {THEME_MODES.map((item) => {
                 const selected = item === mode;
-                const info = THEME_LABELS[item];
+                const swatchBg = item === 'auto' ? colors.accent : palettes[item].bg;
                 return (
                   <Pressable
                     key={item}
@@ -79,17 +97,24 @@ export function ThemeButton() {
                     ]}
                   >
                     <View style={styles.optionLeft}>
-                      <ModeIcon
-                        mode={item}
-                        color={selected ? colors.accent : colors.ink}
-                        size={18}
-                      />
+                      <View
+                        style={[
+                          styles.swatch,
+                          { backgroundColor: swatchBg, borderColor: colors.line },
+                        ]}
+                      >
+                        <ModeIcon
+                          mode={item}
+                          color={item === 'auto' ? colors.onAccent : palettes[item].accent}
+                          size={15}
+                        />
+                      </View>
                       <View style={styles.optionTextWrap}>
                         <Text style={[styles.optionTitle, { color: colors.ink }]}>
-                          {info.title}
+                          {t(THEME_TITLE_KEY[item])}
                         </Text>
                         <Text style={[styles.optionSub, { color: colors.mute }]}>
-                          {info.subtitle}
+                          {t(THEME_SUB_KEY[item])}
                         </Text>
                       </View>
                     </View>
@@ -107,10 +132,10 @@ export function ThemeButton() {
 
 const styles = StyleSheet.create({
   button: {
-    width: spacing.minTouchTarget,
-    height: spacing.minTouchTarget,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -124,16 +149,12 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: radius.cardLg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.xl,
   },
   menuTitle: {
     ...typography.title2,
-  },
-  menuSubtitle: {
-    ...typography.caption,
-    marginTop: spacing.xs,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   optionsList: {
     gap: spacing.sm,
@@ -141,8 +162,8 @@ const styles = StyleSheet.create({
   optionRow: {
     minHeight: spacing.minTouchTarget + 8,
     borderRadius: radius.row,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -154,6 +175,14 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     flex: 1,
   },
+  swatch: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   optionTextWrap: {
     flex: 1,
   },
@@ -162,6 +191,6 @@ const styles = StyleSheet.create({
   },
   optionSub: {
     ...typography.caption,
-    marginTop: 2,
+    marginTop: 1,
   },
 });

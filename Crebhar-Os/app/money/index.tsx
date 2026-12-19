@@ -1,34 +1,27 @@
 import { File, Paths } from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
 import {
+  Archive,
   ArrowLeftRight,
   Check,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
   FolderPlus,
+  Pencil,
   Plus,
   Receipt,
   RefreshCw,
   Trash2,
   Wallet,
-  X,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { AppHeader, ConfirmSheet, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
+import { useI18n } from '@/core/i18n';
 import { useVaultScreenProtection } from '@/core/security';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import {
@@ -64,7 +57,7 @@ export default function MoneyScreen() {
   useVaultScreenProtection();
 
   const { colors } = useTheme();
-  const router = useRouter();
+  const { t } = useI18n();
 
   const workspaces = useWorkspacesStore((s) => s.workspaces);
   const categories = useWorkspacesStore((s) => s.categories);
@@ -80,14 +73,19 @@ export default function MoneyScreen() {
   const error = useMoneyStore((s) => s.error);
   const hydrateMoney = useMoneyStore((s) => s.hydrate);
   const addAccount = useMoneyStore((s) => s.addAccount);
+  const archiveAccount = useMoneyStore((s) => s.archiveAccount);
   const addTransaction = useMoneyStore((s) => s.addTransaction);
+  const updateTransaction = useMoneyStore((s) => s.updateTransaction);
   const toggleReimbursed = useMoneyStore((s) => s.toggleReimbursed);
   const deleteTransaction = useMoneyStore((s) => s.deleteTransaction);
   const saveBudget = useMoneyStore((s) => s.saveBudget);
+  const deleteBudget = useMoneyStore((s) => s.deleteBudget);
   const addBill = useMoneyStore((s) => s.addBill);
+  const updateBill = useMoneyStore((s) => s.updateBill);
   const toggleBillPaid = useMoneyStore((s) => s.toggleBillPaid);
   const deleteBill = useMoneyStore((s) => s.deleteBill);
   const addLoan = useMoneyStore((s) => s.addLoan);
+  const updateLoan = useMoneyStore((s) => s.updateLoan);
   const toggleLoanSettled = useMoneyStore((s) => s.toggleLoanSettled);
   const deleteLoan = useMoneyStore((s) => s.deleteLoan);
   const clearError = useMoneyStore((s) => s.clearError);
@@ -108,6 +106,14 @@ export default function MoneyScreen() {
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [billModalOpen, setBillModalOpen] = useState(false);
   const [loanModalOpen, setLoanModalOpen] = useState(false);
+  const [editingTxId, setEditingTxId] = useState<number | null>(null);
+  const [editingBillId, setEditingBillId] = useState<number | null>(null);
+  const [editingLoanId, setEditingLoanId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'tx' | 'bill' | 'loan' | 'budget' | 'account';
+    id: number;
+    label: string;
+  } | null>(null);
 
   // Tx form
   const [txKind, setTxKind] = useState<TransactionKind>('expense');
@@ -250,21 +256,38 @@ export default function MoneyScreen() {
   );
 
   const handleOpenAddTx = () => {
+    setEditingTxId(null);
     setTxWsId(selectedWorkspaceId ?? activeWorkspaces[0]?.id ?? null);
     setTxAccId(activeAccounts[0]?.id ?? null);
     setTxTransferAccId(activeAccounts[1]?.id ?? null);
     setTxAmount('');
     setTxNote('');
+    setTxDate(formatLocalDateKey());
     setTxReimbursable(false);
     setTxModalOpen(true);
   };
 
   const handleSaveTx = async () => {
-    if (!effectiveTxWsId) return;
-    const accId = txAccId ?? activeAccounts[0]?.id;
-    if (!accId) return;
     try {
       const amountPaise = rupeesInputToPaise(txAmount);
+      if (editingTxId !== null) {
+        const updated = await updateTransaction(editingTxId, {
+          amountPaise,
+          date: txDate,
+          note: txNote,
+          reimbursable: txKind === 'expense' ? txReimbursable : false,
+        });
+        if (updated) {
+          void triggerLightHaptic();
+          setEditingTxId(null);
+          setTxModalOpen(false);
+          setStatusMsg('Transaction updated');
+        }
+        return;
+      }
+      if (!effectiveTxWsId) return;
+      const accId = txAccId ?? activeAccounts[0]?.id;
+      if (!accId) return;
       const created = await addTransaction({
         workspaceId: effectiveTxWsId,
         accountId: accId,
@@ -279,10 +302,10 @@ export default function MoneyScreen() {
       if (created) {
         void triggerLightHaptic();
         setTxModalOpen(false);
-        setStatusMsg('Transaction save ho gaya');
+        setStatusMsg('Transaction saved');
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Amount check karo');
+      setStatusMsg(err instanceof Error ? err.message : 'Check amount');
     }
   };
 
@@ -355,10 +378,26 @@ export default function MoneyScreen() {
   };
 
   const handleSaveBill = async () => {
-    const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
-    if (!wsId) return;
     try {
       const amountPaise = rupeesInputToPaise(billAmount);
+      if (editingBillId !== null) {
+        const updated = await updateBill(editingBillId, {
+          name: billName,
+          amountPaise,
+          dueDay: Number(billDueDay) || 1,
+        });
+        if (updated) {
+          void triggerLightHaptic();
+          setEditingBillId(null);
+          setBillName('');
+          setBillAmount('');
+          setBillModalOpen(false);
+          setStatusMsg('Bill updated');
+        }
+        return;
+      }
+      const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
+      if (!wsId) return;
       const created = await addBill({
         workspaceId: wsId,
         name: billName,
@@ -373,15 +412,31 @@ export default function MoneyScreen() {
         setBillModalOpen(false);
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Bill amount check karo');
+      setStatusMsg(err instanceof Error ? err.message : 'Check bill amount');
     }
   };
 
   const handleSaveLoan = async () => {
-    const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
-    if (!wsId) return;
     try {
       const amountPaise = rupeesInputToPaise(loanAmount);
+      if (editingLoanId !== null) {
+        const updated = await updateLoan(editingLoanId, {
+          person: loanPerson,
+          direction: loanDir,
+          amountPaise,
+        });
+        if (updated) {
+          void triggerLightHaptic();
+          setEditingLoanId(null);
+          setLoanPerson('');
+          setLoanAmount('');
+          setLoanModalOpen(false);
+          setStatusMsg('Entry updated');
+        }
+        return;
+      }
+      const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
+      if (!wsId) return;
       const created = await addLoan({
         workspaceId: wsId,
         person: loanPerson,
@@ -396,7 +451,7 @@ export default function MoneyScreen() {
         setLoanModalOpen(false);
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Udhaar amount check karo');
+      setStatusMsg(err instanceof Error ? err.message : 'Check amount');
     }
   };
 
@@ -407,32 +462,32 @@ export default function MoneyScreen() {
 
   return (
     <ScreenContainer bottomInsetSpace={48}>
-      <View style={styles.topHeader}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <ChevronLeft size={20} color={colors.accent} />
-          <Text style={[styles.backText, { color: colors.accent }]}>More</Text>
-        </Pressable>
-
-        <View style={styles.topBtns}>
-          <Pressable
-            onPress={() => setWsModalOpen(true)}
-            style={[styles.iconPill, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <FolderPlus size={15} color={colors.accent} />
-            <Text style={[styles.iconPillText, { color: colors.ink }]}>Workspace</Text>
-          </Pressable>
-          <Pressable
-            onPress={handleOpenAddTx}
-            style={[styles.addPill, { backgroundColor: colors.accent }]}
-          >
-            <Plus size={16} color={colors.onAccent} />
-            <Text style={[styles.addPillText, { color: colors.onAccent }]}>Add</Text>
-          </Pressable>
-        </View>
-      </View>
+      <AppHeader
+        subtitle={month}
+        title={t('mod_money_title')}
+        backLabel={t('common_back')}
+        rightSlot={
+          <>
+            <Pressable
+              onPress={() => setWsModalOpen(true)}
+              style={[styles.iconPill, { backgroundColor: colors.card, borderColor: colors.line }]}
+            >
+              <FolderPlus size={15} color={colors.accent} />
+            </Pressable>
+            <Pressable
+              onPress={handleOpenAddTx}
+              style={[styles.addPill, { backgroundColor: colors.accent }]}
+            >
+              <Plus size={16} color={colors.onAccent} />
+              <Text style={[styles.addPillText, { color: colors.onAccent }]}>
+                {t('common_add')}
+              </Text>
+            </Pressable>
+          </>
+        }
+      />
 
       <View style={styles.titleRow}>
-        <Text style={[styles.title, { color: colors.ink }]}>Money</Text>
         <View
           style={[styles.monthPicker, { backgroundColor: colors.card, borderColor: colors.line }]}
         >
@@ -454,19 +509,8 @@ export default function MoneyScreen() {
 
       <WorkspaceSwitcher />
 
-      {error ? (
-        <Pressable onPress={clearError} style={[styles.banner, { borderColor: colors.bad }]}>
-          <Text style={{ color: colors.bad, fontWeight: '600' }}>{error}</Text>
-        </Pressable>
-      ) : null}
-      {statusMsg ? (
-        <Pressable
-          onPress={() => setStatusMsg(null)}
-          style={[styles.banner, { borderColor: colors.ok }]}
-        >
-          <Text style={{ color: colors.ok, fontWeight: '600' }}>{statusMsg}</Text>
-        </Pressable>
-      ) : null}
+      <InlineBanner tone="error" message={error} onDismiss={clearError} />
+      <InlineBanner tone="success" message={statusMsg} onDismiss={() => setStatusMsg(null)} />
 
       <ScrollView
         horizontal
@@ -609,6 +653,20 @@ export default function MoneyScreen() {
                 <Text style={[styles.accBal, { color: colors.ink }]}>
                   {formatPaiseToInr(sum.closingPaise)}
                 </Text>
+                {activeAccounts.length > 1 ? (
+                  <Pressable
+                    onPress={() =>
+                      setDeleteTarget({
+                        kind: 'account',
+                        id: sum.accountId,
+                        label: sum.accountName,
+                      })
+                    }
+                    hitSlop={6}
+                  >
+                    <Archive size={15} color={colors.mute} />
+                  </Pressable>
+                ) : null}
               </View>
             ))}
           </View>
@@ -668,7 +726,30 @@ export default function MoneyScreen() {
                     {isTr ? '⇄ ' : isInc ? '+' : '-'}
                     {formatPaiseToInr(tx.amountPaise)}
                   </Text>
-                  <Pressable onPress={() => void deleteTransaction(tx.id)} style={styles.delBtn}>
+                  <Pressable
+                    onPress={() => {
+                      setEditingTxId(tx.id);
+                      setTxKind(tx.kind);
+                      setTxAmount((tx.amountPaise / 100).toString());
+                      setTxDate(tx.date);
+                      setTxNote(tx.note ?? '');
+                      setTxReimbursable(tx.reimbursable);
+                      setTxModalOpen(true);
+                    }}
+                    style={styles.delBtn}
+                  >
+                    <Pencil size={14} color={colors.mute} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      setDeleteTarget({
+                        kind: 'tx',
+                        id: tx.id,
+                        label: tx.note || formatPaiseToInr(tx.amountPaise),
+                      })
+                    }
+                    style={styles.delBtn}
+                  >
                     <Trash2 size={15} color={colors.bad} />
                   </Pressable>
                 </View>
@@ -706,6 +787,18 @@ export default function MoneyScreen() {
                       >
                         {formatPaiseToInr(prog.spentPaise)} / {formatPaiseToInr(prog.limitPaise)}
                       </Text>
+                      <Pressable
+                        onPress={() =>
+                          setDeleteTarget({
+                            kind: 'budget',
+                            id: b.id,
+                            label: categoryNameById.get(b.categoryId) ?? 'Budget',
+                          })
+                        }
+                        hitSlop={8}
+                      >
+                        <Trash2 size={14} color={colors.bad} />
+                      </Pressable>
                     </View>
                     <View style={[styles.barTrack, { backgroundColor: colors.bg }]}>
                       <View
@@ -762,7 +855,24 @@ export default function MoneyScreen() {
                         {paid ? 'Paid' : 'Mark Paid'}
                       </Text>
                     </Pressable>
-                    <Pressable onPress={() => void deleteBill(bill.id)} style={styles.delBtn}>
+                    <Pressable
+                      onPress={() => {
+                        setEditingBillId(bill.id);
+                        setBillName(bill.name);
+                        setBillAmount((bill.amountPaise / 100).toString());
+                        setBillDueDay(String(bill.dueDay));
+                        setBillModalOpen(true);
+                      }}
+                      style={styles.delBtn}
+                    >
+                      <Pencil size={14} color={colors.mute} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        setDeleteTarget({ kind: 'bill', id: bill.id, label: bill.name })
+                      }
+                      style={styles.delBtn}
+                    >
                       <Trash2 size={15} color={colors.bad} />
                     </Pressable>
                   </View>
@@ -820,7 +930,22 @@ export default function MoneyScreen() {
                       {l.settledOn ? 'Settled' : 'Settle'}
                     </Text>
                   </Pressable>
-                  <Pressable onPress={() => void deleteLoan(l.id)} style={styles.delBtn}>
+                  <Pressable
+                    onPress={() => {
+                      setEditingLoanId(l.id);
+                      setLoanPerson(l.person);
+                      setLoanDir(l.direction);
+                      setLoanAmount((l.amountPaise / 100).toString());
+                      setLoanModalOpen(true);
+                    }}
+                    style={styles.delBtn}
+                  >
+                    <Pencil size={14} color={colors.mute} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setDeleteTarget({ kind: 'loan', id: l.id, label: l.person })}
+                    style={styles.delBtn}
+                  >
                     <Trash2 size={15} color={colors.bad} />
                   </Pressable>
                 </View>
@@ -898,572 +1023,485 @@ export default function MoneyScreen() {
         </>
       ) : null}
 
-      {/* Add Transaction Modal */}
-      <Modal
+      <FormSheet
         visible={txModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setTxModalOpen(false)}
+        title={editingTxId !== null ? 'Edit Entry' : 'New Entry'}
+        onClose={() => {
+          setEditingTxId(null);
+          setTxModalOpen(false);
+        }}
+        primaryLabel={t('common_save')}
+        onPrimaryPress={() => void handleSaveTx()}
       >
-        <View style={[styles.modalBackdrop, { backgroundColor: colors.veil }]}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Nayi Entry</Text>
-              <Pressable onPress={() => setTxModalOpen(false)}>
-                <X size={20} color={colors.ink} />
-              </Pressable>
-            </View>
-            <ScrollView contentContainerStyle={styles.modalBody}>
-              <View style={styles.segRow}>
-                {(['expense', 'income', 'transfer'] as TransactionKind[]).map((k) => {
-                  const active = txKind === k;
-                  return (
-                    <Pressable
-                      key={k}
-                      onPress={() => setTxKind(k)}
-                      style={[
-                        styles.segBtn,
-                        { backgroundColor: active ? colors.accent : colors.bg },
-                      ]}
-                    >
-                      <Text
-                        style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '700' }}
-                      >
-                        {k === 'expense' ? 'Kharcha' : k === 'income' ? 'Income' : 'Transfer'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <TextInput
-                value={txAmount}
-                onChangeText={setTxAmount}
-                keyboardType="decimal-pad"
-                placeholder="Amount ₹ (e.g. 250 ya 19.50)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-
-              <Text style={[styles.fieldLbl, { color: colors.mute }]}>Workspace (NOT NULL)</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsH}
-              >
-                {activeWorkspaces.map((w) => {
-                  const active = effectiveTxWsId === w.id;
-                  return (
-                    <Pressable
-                      key={w.id}
-                      onPress={() => setTxWsId(w.id)}
-                      style={[
-                        styles.chipSm,
-                        { backgroundColor: active ? colors.accent : colors.bg },
-                      ]}
-                    >
-                      <Text
-                        style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '600' }}
-                      >
-                        {w.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              <Text style={[styles.fieldLbl, { color: colors.mute }]}>
-                {txKind === 'transfer' ? 'From Account' : 'Account'}
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsH}
-              >
-                {activeAccounts.map((a) => {
-                  const active = (txAccId ?? activeAccounts[0]?.id) === a.id;
-                  return (
-                    <Pressable
-                      key={a.id}
-                      onPress={() => setTxAccId(a.id)}
-                      style={[
-                        styles.chipSm,
-                        { backgroundColor: active ? colors.accent : colors.bg },
-                      ]}
-                    >
-                      <Text
-                        style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '600' }}
-                      >
-                        {a.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              {txKind === 'transfer' ? (
-                <>
-                  <Text style={[styles.fieldLbl, { color: colors.mute }]}>To Account</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipsH}
-                  >
-                    {activeAccounts.map((a) => {
-                      const active = txTransferAccId === a.id;
-                      return (
-                        <Pressable
-                          key={a.id}
-                          onPress={() => setTxTransferAccId(a.id)}
-                          style={[
-                            styles.chipSm,
-                            { backgroundColor: active ? colors.accent : colors.bg },
-                          ]}
-                        >
-                          <ArrowLeftRight
-                            size={12}
-                            color={active ? colors.onAccent : colors.mute}
-                          />
-                          <Text
-                            style={{
-                              color: active ? colors.onAccent : colors.ink,
-                              fontWeight: '600',
-                            }}
-                          >
-                            {a.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </>
-              ) : (
-                <>
-                  <Text style={[styles.fieldLbl, { color: colors.mute }]}>Category</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipsH}
-                  >
-                    {txCategories.map((c) => {
-                      const active = (txCatId ?? txCategories[0]?.id) === c.id;
-                      return (
-                        <Pressable
-                          key={c.id}
-                          onPress={() => setTxCatId(c.id)}
-                          style={[
-                            styles.chipSm,
-                            { backgroundColor: active ? colors.accent : colors.bg },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: active ? colors.onAccent : colors.ink,
-                              fontWeight: '600',
-                            }}
-                          >
-                            {c.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </>
-              )}
-
-              <TextInput
-                value={txDate}
-                onChangeText={setTxDate}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-              <TextInput
-                value={txNote}
-                onChangeText={setTxNote}
-                placeholder="Note (e.g. Petrol / Chai)"
-                placeholderTextColor={colors.mute}
-                style={inputStyle}
-              />
-
-              {txKind === 'expense' ? (
-                <Pressable onPress={() => setTxReimbursable((v) => !v)} style={styles.reimbRow}>
-                  <View
-                    style={[
-                      styles.chkBox,
-                      {
-                        backgroundColor: txReimbursable ? colors.accent : colors.bg,
-                        borderColor: txReimbursable ? colors.accent : colors.line,
-                      },
-                    ]}
-                  >
-                    {txReimbursable ? <Check size={14} color={colors.onAccent} /> : null}
-                  </View>
-                  <Text style={{ color: colors.ink, fontWeight: '600' }}>
-                    Reimbursable (company wapas degi)
-                  </Text>
-                </Pressable>
-              ) : null}
-
-              <Pressable onPress={() => void handleSaveTx()} style={styles.saveWrap}>
-                <LinearGradient
-                  colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveBtn}
-                >
-                  <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 16 }}>
-                    Save Entry
-                  </Text>
-                </LinearGradient>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Add Account Modal */}
-      <Modal
-        visible={accModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAccModalOpen(false)}
-      >
-        <View style={[styles.modalBackdropCenter, { backgroundColor: colors.veil }]}>
-          <View style={[styles.centerCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>Naya Account</Text>
-            <TextInput
-              value={accName}
-              onChangeText={setAccName}
-              placeholder="Label only (e.g. HDFC Savings)"
-              placeholderTextColor={colors.mute}
-              style={[inputStyle, { marginTop: spacing.md }]}
-            />
-            <View style={styles.segRow}>
-              {(['cash', 'upi', 'bank', 'wallet'] as AccountType[]).map((t) => (
+        {editingTxId === null ? (
+          <View style={styles.segRow}>
+            {(['expense', 'income', 'transfer'] as TransactionKind[]).map((k) => {
+              const active = txKind === k;
+              return (
                 <Pressable
-                  key={t}
-                  onPress={() => setAccType(t)}
-                  style={[
-                    styles.segBtn,
-                    { backgroundColor: accType === t ? colors.accent : colors.bg },
-                  ]}
+                  key={k}
+                  onPress={() => setTxKind(k)}
+                  style={[styles.segBtn, { backgroundColor: active ? colors.accent : colors.bg }]}
                 >
-                  <Text
-                    style={{
-                      color: accType === t ? colors.onAccent : colors.ink,
-                      fontSize: 12,
-                      fontWeight: '700',
-                    }}
-                  >
-                    {t.toUpperCase()}
+                  <Text style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '700' }}>
+                    {k === 'expense' ? 'Expense' : k === 'income' ? 'Income' : 'Transfer'}
                   </Text>
                 </Pressable>
-              ))}
-            </View>
-            <TextInput
-              value={accOpening}
-              onChangeText={setAccOpening}
-              keyboardType="decimal-pad"
-              placeholder="Opening balance ₹"
-              placeholderTextColor={colors.mute}
-              style={inputStyle}
-            />
-            <View style={styles.modalRowBtns}>
-              <Pressable onPress={() => setAccModalOpen(false)} style={styles.cancelLink}>
-                <Text style={{ color: colors.mute }}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleCreateAccount()}
-                style={[styles.smallBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Add</Text>
-              </Pressable>
-            </View>
+              );
+            })}
           </View>
-        </View>
-      </Modal>
+        ) : null}
 
-      {/* Add Workspace / Sub-workspace Modal */}
-      <Modal
-        visible={wsModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setWsModalOpen(false)}
-      >
-        <View style={[styles.modalBackdropCenter, { backgroundColor: colors.veil }]}>
-          <View style={[styles.centerCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>Naya Workspace</Text>
-            <TextInput
-              value={wsName}
-              onChangeText={setWsName}
-              placeholder="Naam (e.g. Freelance, HiPRO)"
-              placeholderTextColor={colors.mute}
-              style={[inputStyle, { marginTop: spacing.md }]}
-            />
-            <View style={styles.segRow}>
-              {(['personal', 'office', 'startup', 'affiliate', 'group'] as WorkspaceKind[]).map(
-                (k) => (
-                  <Pressable
-                    key={k}
-                    onPress={() => setWsKind(k)}
-                    style={[
-                      styles.segBtn,
-                      { backgroundColor: wsKind === k ? colors.accent : colors.bg },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: wsKind === k ? colors.onAccent : colors.ink,
-                        fontSize: 11,
-                        fontWeight: '700',
-                      }}
-                    >
-                      {k}
-                    </Text>
-                  </Pressable>
-                )
-              )}
-            </View>
+        <TextInput
+          value={txAmount}
+          onChangeText={setTxAmount}
+          keyboardType="decimal-pad"
+          placeholder="Amount ₹ (e.g. 250 or 19.50)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+
+        {editingTxId === null ? (
+          <>
+            <Text style={[styles.fieldLbl, { color: colors.mute }]}>Workspace</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chipsH}
             >
-              <Pressable
-                onPress={() => setWsParentId(null)}
-                style={[
-                  styles.chipSm,
-                  { backgroundColor: wsParentId === null ? colors.accent : colors.bg },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: wsParentId === null ? colors.onAccent : colors.ink,
-                    fontSize: 12,
-                  }}
-                >
-                  Top-level
-                </Text>
-              </Pressable>
-              {activeWorkspaces
-                .filter((w) => w.kind === 'group')
-                .map((g) => (
+              {activeWorkspaces.map((w) => {
+                const active = effectiveTxWsId === w.id;
+                return (
                   <Pressable
-                    key={g.id}
-                    onPress={() => setWsParentId(g.id)}
-                    style={[
-                      styles.chipSm,
-                      { backgroundColor: wsParentId === g.id ? colors.accent : colors.bg },
-                    ]}
+                    key={w.id}
+                    onPress={() => setTxWsId(w.id)}
+                    style={[styles.chipSm, { backgroundColor: active ? colors.accent : colors.bg }]}
                   >
                     <Text
-                      style={{
-                        color: wsParentId === g.id ? colors.onAccent : colors.ink,
-                        fontSize: 12,
-                      }}
+                      style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '600' }}
                     >
-                      Under {g.name}
+                      {w.name}
                     </Text>
                   </Pressable>
-                ))}
+                );
+              })}
             </ScrollView>
-            <View style={styles.modalRowBtns}>
-              <Pressable onPress={() => setWsModalOpen(false)} style={styles.cancelLink}>
-                <Text style={{ color: colors.mute }}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleCreateWorkspace()}
-                style={[styles.smallBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Create</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
-      {/* Budget Modal */}
-      <Modal
-        visible={budgetModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setBudgetModalOpen(false)}
-      >
-        <View style={[styles.modalBackdropCenter, { backgroundColor: colors.veil }]}>
-          <View style={[styles.centerCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>Set Monthly Budget</Text>
+            <Text style={[styles.fieldLbl, { color: colors.mute }]}>
+              {txKind === 'transfer' ? 'From Account' : 'Account'}
+            </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.chipsH, { marginTop: spacing.md }]}
+              contentContainerStyle={styles.chipsH}
             >
-              {categories
-                .filter((c) => c.kind === 'expense')
-                .map((c) => (
+              {activeAccounts.map((a) => {
+                const active = (txAccId ?? activeAccounts[0]?.id) === a.id;
+                return (
                   <Pressable
-                    key={c.id}
-                    onPress={() => setBudCatId(c.id)}
-                    style={[
-                      styles.chipSm,
-                      { backgroundColor: budCatId === c.id ? colors.accent : colors.bg },
-                    ]}
+                    key={a.id}
+                    onPress={() => setTxAccId(a.id)}
+                    style={[styles.chipSm, { backgroundColor: active ? colors.accent : colors.bg }]}
                   >
                     <Text
-                      style={{
-                        color: budCatId === c.id ? colors.onAccent : colors.ink,
-                        fontSize: 12,
-                      }}
+                      style={{ color: active ? colors.onAccent : colors.ink, fontWeight: '600' }}
                     >
-                      {c.name}
+                      {a.name}
                     </Text>
                   </Pressable>
-                ))}
+                );
+              })}
             </ScrollView>
-            <TextInput
-              value={budLimit}
-              onChangeText={setBudLimit}
-              keyboardType="decimal-pad"
-              placeholder="Monthly limit ₹"
-              placeholderTextColor={colors.mute}
-              style={inputStyle}
-            />
-            <View style={styles.modalRowBtns}>
-              <Pressable onPress={() => setBudgetModalOpen(false)} style={styles.cancelLink}>
-                <Text style={{ color: colors.mute }}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSaveBudget()}
-                style={[styles.smallBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
-      {/* Bill Modal */}
-      <Modal
+            {txKind === 'transfer' ? (
+              <>
+                <Text style={[styles.fieldLbl, { color: colors.mute }]}>To Account</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipsH}
+                >
+                  {activeAccounts.map((a) => {
+                    const active = txTransferAccId === a.id;
+                    return (
+                      <Pressable
+                        key={a.id}
+                        onPress={() => setTxTransferAccId(a.id)}
+                        style={[
+                          styles.chipSm,
+                          { backgroundColor: active ? colors.accent : colors.bg },
+                        ]}
+                      >
+                        <ArrowLeftRight size={12} color={active ? colors.onAccent : colors.mute} />
+                        <Text
+                          style={{
+                            color: active ? colors.onAccent : colors.ink,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {a.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.fieldLbl, { color: colors.mute }]}>Category</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipsH}
+                >
+                  {txCategories.map((c) => {
+                    const active = (txCatId ?? txCategories[0]?.id) === c.id;
+                    return (
+                      <Pressable
+                        key={c.id}
+                        onPress={() => setTxCatId(c.id)}
+                        style={[
+                          styles.chipSm,
+                          { backgroundColor: active ? colors.accent : colors.bg },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: active ? colors.onAccent : colors.ink,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {c.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            )}
+          </>
+        ) : null}
+
+        <TextInput
+          value={txDate}
+          onChangeText={setTxDate}
+          placeholder="YYYY-MM-DD"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={txNote}
+          onChangeText={setTxNote}
+          placeholder="Note (e.g. Fuel, Lunch)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+
+        {txKind === 'expense' ? (
+          <Pressable onPress={() => setTxReimbursable((v) => !v)} style={styles.reimbRow}>
+            <View
+              style={[
+                styles.chkBox,
+                {
+                  backgroundColor: txReimbursable ? colors.accent : colors.bg,
+                  borderColor: txReimbursable ? colors.accent : colors.line,
+                },
+              ]}
+            >
+              {txReimbursable ? <Check size={14} color={colors.onAccent} /> : null}
+            </View>
+            <Text style={{ color: colors.ink, fontWeight: '600' }}>Reimbursable expense</Text>
+          </Pressable>
+        ) : null}
+      </FormSheet>
+
+      <FormSheet
+        visible={accModalOpen}
+        title="New Account"
+        onClose={() => setAccModalOpen(false)}
+        primaryLabel={t('common_add')}
+        onPrimaryPress={() => void handleCreateAccount()}
+      >
+        <TextInput
+          value={accName}
+          onChangeText={setAccName}
+          placeholder="Label only (e.g. Savings Bank)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <View style={styles.segRow}>
+          {(['cash', 'upi', 'bank', 'wallet'] as AccountType[]).map((accKind) => (
+            <Pressable
+              key={accKind}
+              onPress={() => setAccType(accKind)}
+              style={[
+                styles.segBtn,
+                { backgroundColor: accType === accKind ? colors.accent : colors.bg },
+              ]}
+            >
+              <Text
+                style={{
+                  color: accType === accKind ? colors.onAccent : colors.ink,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              >
+                {accKind.toUpperCase()}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <TextInput
+          value={accOpening}
+          onChangeText={setAccOpening}
+          keyboardType="decimal-pad"
+          placeholder="Opening balance ₹"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+      </FormSheet>
+
+      <FormSheet
+        visible={wsModalOpen}
+        title="New Workspace"
+        onClose={() => setWsModalOpen(false)}
+        primaryLabel="Create"
+        onPrimaryPress={() => void handleCreateWorkspace()}
+      >
+        <TextInput
+          value={wsName}
+          onChangeText={setWsName}
+          placeholder="Name (e.g. Freelance, Startup)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <View style={styles.segRow}>
+          {(['personal', 'office', 'startup', 'affiliate', 'group'] as WorkspaceKind[]).map((k) => (
+            <Pressable
+              key={k}
+              onPress={() => setWsKind(k)}
+              style={[styles.segBtn, { backgroundColor: wsKind === k ? colors.accent : colors.bg }]}
+            >
+              <Text
+                style={{
+                  color: wsKind === k ? colors.onAccent : colors.ink,
+                  fontSize: 11,
+                  fontWeight: '700',
+                }}
+              >
+                {k}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsH}
+        >
+          <Pressable
+            onPress={() => setWsParentId(null)}
+            style={[
+              styles.chipSm,
+              { backgroundColor: wsParentId === null ? colors.accent : colors.bg },
+            ]}
+          >
+            <Text
+              style={{
+                color: wsParentId === null ? colors.onAccent : colors.ink,
+                fontSize: 12,
+              }}
+            >
+              Top-level
+            </Text>
+          </Pressable>
+          {activeWorkspaces
+            .filter((w) => w.kind === 'group')
+            .map((g) => (
+              <Pressable
+                key={g.id}
+                onPress={() => setWsParentId(g.id)}
+                style={[
+                  styles.chipSm,
+                  { backgroundColor: wsParentId === g.id ? colors.accent : colors.bg },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: wsParentId === g.id ? colors.onAccent : colors.ink,
+                    fontSize: 12,
+                  }}
+                >
+                  Under {g.name}
+                </Text>
+              </Pressable>
+            ))}
+        </ScrollView>
+      </FormSheet>
+
+      <FormSheet
+        visible={budgetModalOpen}
+        title="Set Monthly Budget"
+        onClose={() => setBudgetModalOpen(false)}
+        primaryLabel={t('common_save')}
+        onPrimaryPress={() => void handleSaveBudget()}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsH}
+        >
+          {categories
+            .filter((c) => c.kind === 'expense')
+            .map((c) => (
+              <Pressable
+                key={c.id}
+                onPress={() => setBudCatId(c.id)}
+                style={[
+                  styles.chipSm,
+                  { backgroundColor: budCatId === c.id ? colors.accent : colors.bg },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: budCatId === c.id ? colors.onAccent : colors.ink,
+                    fontSize: 12,
+                  }}
+                >
+                  {c.name}
+                </Text>
+              </Pressable>
+            ))}
+        </ScrollView>
+        <TextInput
+          value={budLimit}
+          onChangeText={setBudLimit}
+          keyboardType="decimal-pad"
+          placeholder="Monthly limit ₹"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+      </FormSheet>
+
+      <FormSheet
         visible={billModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setBillModalOpen(false)}
+        title={editingBillId !== null ? 'Edit Bill' : 'New Monthly Bill'}
+        onClose={() => {
+          setEditingBillId(null);
+          setBillModalOpen(false);
+        }}
+        primaryLabel={t('common_save')}
+        onPrimaryPress={() => void handleSaveBill()}
       >
-        <View style={[styles.modalBackdropCenter, { backgroundColor: colors.veil }]}>
-          <View style={[styles.centerCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>Naya Monthly Bill</Text>
-            <TextInput
-              value={billName}
-              onChangeText={setBillName}
-              placeholder="Bill naam (e.g. WiFi, Bijli)"
-              placeholderTextColor={colors.mute}
-              style={[inputStyle, { marginTop: spacing.md }]}
-            />
-            <TextInput
-              value={billAmount}
-              onChangeText={setBillAmount}
-              keyboardType="decimal-pad"
-              placeholder="Amount ₹"
-              placeholderTextColor={colors.mute}
-              style={inputStyle}
-            />
-            <TextInput
-              value={billDueDay}
-              onChangeText={setBillDueDay}
-              keyboardType="number-pad"
-              placeholder="Due day (1-31)"
-              placeholderTextColor={colors.mute}
-              style={inputStyle}
-            />
-            <View style={styles.modalRowBtns}>
-              <Pressable onPress={() => setBillModalOpen(false)} style={styles.cancelLink}>
-                <Text style={{ color: colors.mute }}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSaveBill()}
-                style={[styles.smallBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Add</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        <TextInput
+          value={billName}
+          onChangeText={setBillName}
+          placeholder="Bill name (e.g. WiFi, Electricity)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={billAmount}
+          onChangeText={setBillAmount}
+          keyboardType="decimal-pad"
+          placeholder="Amount ₹"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={billDueDay}
+          onChangeText={setBillDueDay}
+          keyboardType="number-pad"
+          placeholder="Due day (1-31)"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+      </FormSheet>
 
-      {/* Loan Modal */}
-      <Modal
+      <FormSheet
         visible={loanModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLoanModalOpen(false)}
+        title={editingLoanId !== null ? 'Edit Entry' : 'New Loan / Udhaar'}
+        onClose={() => {
+          setEditingLoanId(null);
+          setLoanModalOpen(false);
+        }}
+        primaryLabel={t('common_save')}
+        onPrimaryPress={() => void handleSaveLoan()}
       >
-        <View style={[styles.modalBackdropCenter, { backgroundColor: colors.veil }]}>
-          <View style={[styles.centerCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>Udhaar Entry</Text>
-            <View style={[styles.segRow, { marginTop: spacing.md }]}>
-              <Pressable
-                onPress={() => setLoanDir('given')}
-                style={[
-                  styles.segBtn,
-                  { backgroundColor: loanDir === 'given' ? colors.accent : colors.bg },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: loanDir === 'given' ? colors.onAccent : colors.ink,
-                    fontWeight: '700',
-                  }}
-                >
-                  Maine Diya
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setLoanDir('taken')}
-                style={[
-                  styles.segBtn,
-                  { backgroundColor: loanDir === 'taken' ? colors.accent : colors.bg },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: loanDir === 'taken' ? colors.onAccent : colors.ink,
-                    fontWeight: '700',
-                  }}
-                >
-                  Maine Liya
-                </Text>
-              </Pressable>
-            </View>
-            <TextInput
-              value={loanPerson}
-              onChangeText={setLoanPerson}
-              placeholder="Person naam"
-              placeholderTextColor={colors.mute}
-              style={inputStyle}
-            />
-            <TextInput
-              value={loanAmount}
-              onChangeText={setLoanAmount}
-              keyboardType="decimal-pad"
-              placeholder="Amount ₹"
-              placeholderTextColor={colors.mute}
-              style={inputStyle}
-            />
-            <View style={styles.modalRowBtns}>
-              <Pressable onPress={() => setLoanModalOpen(false)} style={styles.cancelLink}>
-                <Text style={{ color: colors.mute }}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void handleSaveLoan()}
-                style={[styles.smallBtn, { backgroundColor: colors.accent }]}
-              >
-                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
+        <View style={styles.segRow}>
+          <Pressable
+            onPress={() => setLoanDir('given')}
+            style={[
+              styles.segBtn,
+              { backgroundColor: loanDir === 'given' ? colors.accent : colors.bg },
+            ]}
+          >
+            <Text
+              style={{
+                color: loanDir === 'given' ? colors.onAccent : colors.ink,
+                fontWeight: '700',
+              }}
+            >
+              Given
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setLoanDir('taken')}
+            style={[
+              styles.segBtn,
+              { backgroundColor: loanDir === 'taken' ? colors.accent : colors.bg },
+            ]}
+          >
+            <Text
+              style={{
+                color: loanDir === 'taken' ? colors.onAccent : colors.ink,
+                fontWeight: '700',
+              }}
+            >
+              Taken
+            </Text>
+          </Pressable>
         </View>
-      </Modal>
+        <TextInput
+          value={loanPerson}
+          onChangeText={setLoanPerson}
+          placeholder="Person name"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+        <TextInput
+          value={loanAmount}
+          onChangeText={setLoanAmount}
+          keyboardType="decimal-pad"
+          placeholder="Amount ₹"
+          placeholderTextColor={colors.mute}
+          style={inputStyle}
+        />
+      </FormSheet>
+
+      <ConfirmSheet
+        visible={deleteTarget !== null}
+        title={deleteTarget?.kind === 'account' ? 'Archive Account' : t('common_delete_title')}
+        message={
+          deleteTarget?.kind === 'account'
+            ? `Archive "${deleteTarget.label}"? Existing transactions remain intact.`
+            : deleteTarget
+              ? `Remove "${deleteTarget.label}" permanently?`
+              : t('common_delete_body')
+        }
+        confirmLabel={deleteTarget?.kind === 'account' ? 'Archive' : t('common_delete')}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          const tgt = deleteTarget;
+          setDeleteTarget(null);
+          if (!tgt) return;
+          if (tgt.kind === 'tx') void deleteTransaction(tgt.id);
+          if (tgt.kind === 'bill') void deleteBill(tgt.id);
+          if (tgt.kind === 'loan') void deleteLoan(tgt.id);
+          if (tgt.kind === 'budget') void deleteBudget(tgt.id);
+          if (tgt.kind === 'account') void archiveAccount(tgt.id);
+        }}
+      />
     </ScreenContainer>
   );
 }

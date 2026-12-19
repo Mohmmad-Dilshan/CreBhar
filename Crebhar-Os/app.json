@@ -2,7 +2,7 @@
   "expo": {
     "name": "Crebhar",
     "slug": "crebhar-os",
-    "version": "2.1.0",
+    "version": "3.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "crebhar",
@@ -13,9 +13,9 @@
     },
     "android": {
       "package": "com.crebhar.os",
-      "versionCode": 21,
+      "versionCode": 30,
       "adaptiveIcon": {
-        "backgroundColor": "#5B4BFF",
+        "backgroundColor": "#11152E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -40,9 +40,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#5B4BFF",
+          "backgroundColor": "#0E1024",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 140
+          "imageWidth": 132
         }
       ],
       "expo-dev-client",
@@ -60,22 +60,22 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Crebhar Document Vault ke liye document scan karne ke liye camera permission chahiye.",
-          "photosPermission": "Crebhar Vault me documents aur profile photo save karne ke liye photos permission chahiye."
+          "cameraPermission": "Crebhar uses the camera to scan documents into your encrypted vault.",
+          "photosPermission": "Crebhar accesses photos so you can attach documents and set your profile picture."
         }
       ],
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Crebhar Document Vault unlock karne ke liye Face ID / Biometric permission chahiye."
+          "faceIDPermission": "Crebhar uses Face ID or biometrics to unlock your private vault and notes."
         }
       ],
       "expo-sharing",
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Crebhar voice commands aur bolke task/kharcha add karne ke liye mic permission chahiye.",
-          "speechRecognitionPermission": "Crebhar bolkar Hindi/English speech recognize karne ke liye permission chahiye."
+          "microphonePermission": "Crebhar uses the microphone for hands-free voice tasks, expenses, and commands.",
+          "speechRecognitionPermission": "Crebhar uses speech recognition to transcribe your voice locally in English or Hindi."
         }
       ]
     ],

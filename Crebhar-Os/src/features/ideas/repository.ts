@@ -89,14 +89,50 @@ export async function createIdeaRecord(
 
 export async function updateIdeaRecord(
   ideaId: number,
-  patch: { verdictOverride?: IdeaVerdict | null; status?: IdeaStatus },
+  patch: {
+    title?: string;
+    problem?: string | null;
+    audience?: string | null;
+    impact?: number;
+    effort?: number;
+    cost?: number;
+    speed?: number;
+    fit?: number;
+    verdictOverride?: IdeaVerdict | null;
+    status?: IdeaStatus;
+  },
   database?: CrebharDatabase
 ): Promise<Idea | null> {
   const db = database ?? (await getDb());
+  const existingRows = await db.select().from(ideas).where(eq(ideas.id, ideaId));
+  const existing = existingRows[0];
+  if (!existing) return null;
+
+  const nextTitle = patch.title !== undefined ? patch.title.trim() : existing.title;
+  if (!nextTitle) throw new Error('Idea title khali nahi ho sakta');
+
+  const computed = computeIdeaScore({
+    impact: patch.impact ?? existing.impact,
+    effort: patch.effort ?? existing.effort,
+    cost: patch.cost ?? existing.cost,
+    speed: patch.speed ?? existing.speed,
+    fit: patch.fit ?? existing.fit,
+  });
+
   const nowIso = new Date().toISOString();
   const updated = await db
     .update(ideas)
     .set({
+      title: nextTitle,
+      problem: patch.problem !== undefined ? patch.problem?.trim() || null : existing.problem,
+      audience: patch.audience !== undefined ? patch.audience?.trim() || null : existing.audience,
+      impact: computed.impact,
+      effort: computed.effort,
+      cost: computed.cost,
+      speed: computed.speed,
+      fit: computed.fit,
+      score: computed.score,
+      verdict: computed.verdict,
       ...(patch.verdictOverride !== undefined ? { verdictOverride: patch.verdictOverride } : {}),
       ...(patch.status !== undefined ? { status: patch.status } : {}),
       updatedAt: nowIso,

@@ -11,6 +11,7 @@ import {
   clearAgentMessagesRecord,
   createAgentMessageRecord,
   listAgentMessagesRecords,
+  updateAgentMessageActionRecord,
 } from './repository';
 import type { AgentMessage, AgentMode, AgentProposedAction, LlmSettingsConfig } from './types';
 
@@ -27,13 +28,13 @@ interface AgentState {
     proposedAction?: AgentProposedAction | null;
     mode: AgentMode;
   }) => Promise<AgentMessage>;
-  markActionConfirmed: (messageId: number) => void;
+  markActionConfirmed: (messageId: number) => Promise<void>;
   clearHistory: () => Promise<void>;
   updateLlmConfig: (config: LlmSettingsConfig) => Promise<void>;
   updateApiKey: (apiKey: string) => Promise<void>;
 }
 
-export const useAgentStore = create<AgentState>((set) => ({
+export const useAgentStore = create<AgentState>((set, get) => ({
   messages: [],
   llmConfig: { ...DEFAULT_LLM_CONFIG, permissions: { ...DEFAULT_LLM_CONFIG.permissions } },
   hasApiKey: false,
@@ -59,14 +60,16 @@ export const useAgentStore = create<AgentState>((set) => ({
     return created;
   },
 
-  markActionConfirmed: (messageId) => {
+  markActionConfirmed: async (messageId) => {
+    const target = get().messages.find((m) => m.id === messageId);
+    if (!target?.proposedAction || target.proposedAction.confirmed) return;
+    const updatedAction: AgentProposedAction = { ...target.proposedAction, confirmed: true };
     set((s) => ({
       messages: s.messages.map((m) =>
-        m.id === messageId && m.proposedAction
-          ? { ...m, proposedAction: { ...m.proposedAction, confirmed: true } }
-          : m
+        m.id === messageId ? { ...m, proposedAction: updatedAction } : m
       ),
     }));
+    await updateAgentMessageActionRecord(messageId, updatedAction);
   },
 
   clearHistory: async () => {

@@ -1,6 +1,6 @@
-export type ThemeMode = 'light' | 'dark' | 'auto' | 'cream';
+export type ThemeMode = 'light' | 'dark' | 'midnight' | 'cream' | 'auto';
 
-export type ResolvedTheme = 'light' | 'dark' | 'cream';
+export type ResolvedTheme = 'light' | 'dark' | 'midnight' | 'cream';
 
 export interface ThemeColors {
   bg: string;
