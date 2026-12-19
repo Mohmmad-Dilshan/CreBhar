@@ -30,21 +30,30 @@ export function SplashOverlay() {
   const overlayScale = useSharedValue(1);
 
   useEffect(() => {
+    // Hard safety net: never leave the splash overlay blocking touches on any device
+    const safetyTimer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+      setVisible(false);
+    }, 1900);
+    return () => clearTimeout(safetyTimer);
+  }, []);
+
+  useEffect(() => {
     if (!laidOut) return;
 
     if (reducedMotion) {
-      const timer = setTimeout(() => setVisible(false), 350);
+      const timer = setTimeout(() => setVisible(false), 320);
       return () => clearTimeout(timer);
     }
 
     logoScale.set(withSpring(1, { damping: 12, stiffness: 150 }));
     logoRotate.set(withSpring(0, { damping: 14, stiffness: 140 }));
 
-    const dismissDelay = 950;
+    const dismissDelay = 900;
     overlayOpacity.set(
       withDelay(
         dismissDelay,
-        withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) }, (finished) => {
+        withTiming(0, { duration: 400, easing: Easing.out(Easing.cubic) }, (finished) => {
           'worklet';
           if (finished) {
             scheduleOnRN(setVisible, false);
@@ -53,7 +62,7 @@ export function SplashOverlay() {
       )
     );
     overlayScale.set(
-      withDelay(dismissDelay, withTiming(1.12, { duration: 420, easing: Easing.out(Easing.cubic) }))
+      withDelay(dismissDelay, withTiming(1.12, { duration: 400, easing: Easing.out(Easing.cubic) }))
     );
   }, [laidOut, logoRotate, logoScale, overlayOpacity, overlayScale, reducedMotion]);
 

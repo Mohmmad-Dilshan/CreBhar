@@ -305,7 +305,9 @@ export default function NotesScreen() {
                         });
                         return;
                       }
-                      void Share.share({ message: `${note.title}\n\n${note.body}` });
+                      void Share.share({ message: `${note.title}\n\n${note.body}` }).catch(() => {
+                        setBanner({ tone: 'error', text: 'Could not open share sheet.' });
+                      });
                     }}
                     hitSlop={8}
                   >

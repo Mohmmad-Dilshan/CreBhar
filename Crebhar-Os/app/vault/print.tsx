@@ -65,7 +65,7 @@ function PrintLabContent() {
   }, [documents, params.docId, params.docIds]);
 
   const [layout, setLayout] = useState<PrintLayoutKind>('bundle');
-  const [selectedDocIds, setSelectedDocIds] = useState<number[]>(initialDocIds);
+  const [selectedDocIds, setSelectedDocIds] = useState<number[] | null>(null);
   const [photoCount, setPhotoCount] = useState<4 | 6 | 8>(8);
   const [watermarkOn, setWatermarkOn] = useState(true);
   const [watermarkPurpose, setWatermarkPurpose] = useState('KYC verification');
@@ -73,11 +73,14 @@ function PrintLabContent() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmShareOpen, setConfirmShareOpen] = useState(false);
 
+  const effectiveDocIds = selectedDocIds ?? initialDocIds;
+
   const toggleDocSelection = (docId: number) => {
     void triggerSelectionHaptic();
-    setSelectedDocIds((prev) =>
-      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
-    );
+    setSelectedDocIds((prev) => {
+      const current = prev ?? initialDocIds;
+      return current.includes(docId) ? current.filter((id) => id !== docId) : [...current, docId];
+    });
   };
 
   const collectPrintableImages = async (
@@ -123,7 +126,7 @@ function PrintLabContent() {
       const linkedDocIds = education
         .map((e) => e.documentId)
         .filter((id): id is number => id !== null);
-      const docIdsToUse = selectedDocIds.length > 0 ? selectedDocIds : linkedDocIds;
+      const docIdsToUse = effectiveDocIds.length > 0 ? effectiveDocIds : linkedDocIds;
       const images = await collectPrintableImages(docIdsToUse);
       return buildEducationBundleA4Html({
         ownerName: profile?.name ?? 'Crebhar Profile',
@@ -133,7 +136,7 @@ function PrintLabContent() {
       });
     }
 
-    const images = await collectPrintableImages(selectedDocIds);
+    const images = await collectPrintableImages(effectiveDocIds);
     if (images.length === 0) {
       setStatusMsg('Kam se kam 1 image document select karo');
       return null;
@@ -177,8 +180,8 @@ function PrintLabContent() {
         await printA4Html(html);
         void triggerLightHaptic();
       }
-    } catch {
-      setStatusMsg('Print dialog nahi khul paya');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Print dialog could not open.');
     } finally {
       setBusy(false);
     }
@@ -196,8 +199,8 @@ function PrintLabContent() {
       await shareLocalFile(pdfUri, 'application/pdf', 'Crebhar A4 PDF Share');
       void triggerLightHaptic();
       setStatusMsg('PDF taiyaar ho gaya');
-    } catch {
-      setStatusMsg('PDF generate ya share fail ho gaya');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'PDF generation or share failed.');
     } finally {
       setBusy(false);
     }
@@ -267,14 +270,14 @@ function PrintLabContent() {
       {layout !== 'profile_card' ? (
         <>
           <Text style={[styles.sectionTitle, { color: colors.mute }]}>
-            2. Documents Select Karo ({selectedDocIds.length})
+            2. Documents Select Karo ({effectiveDocIds.length})
           </Text>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
             {documents.length === 0 ? (
               <Text style={{ color: colors.mute }}>Vault me abhi koi document nahi hai.</Text>
             ) : (
               documents.map((doc, idx) => {
-                const selected = selectedDocIds.includes(doc.id);
+                const selected = effectiveDocIds.includes(doc.id);
                 return (
                   <Pressable
                     key={doc.id}
@@ -315,7 +318,12 @@ function PrintLabContent() {
         <>
           <Text style={[styles.sectionTitle, { color: colors.mute }]}>3. Watermark Safety</Text>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-            <Pressable onPress={() => setWatermarkOn((v) => !v)} style={styles.switchRow}>
+            <Pressable
+              onPress={() => setWatermarkOn((v) => !v)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: watermarkOn }}
+              style={styles.switchRow}
+            >
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: colors.ink }]}>
                   Purpose Watermark Lagao

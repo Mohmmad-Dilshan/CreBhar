@@ -86,44 +86,83 @@ function roundedBoxSdf(px, py, halfW, halfH, radius) {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
 }
 
-/**
- * Signed distance to a crisp 4-point rounded star (astroid-like diamond spark).
- */
-function fourPointStarSdf(px, py, r) {
-  const ax = Math.abs(px) / r;
-  const ay = Math.abs(py) / r;
-  // Blend diamond & concave star curves
-  const d = Math.pow(ax, 0.58) + Math.pow(ay, 0.58) - 1.0;
-  return d * r * 0.48;
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const wx = px - x1;
+  const wy = py - y1;
+  const len2 = vx * vx + vy * vy;
+  const t = len2 === 0 ? 0 : clamp01((wx * vx + wy * vy) / len2);
+  return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
 }
 
-function renderBackgroundPixel(nx, ny, buf, idx) {
-  // Deep Obsidian-Indigo Apple Pro mesh gradient
-  const diag = clamp01((nx * 0.72 + ny * 0.92) / 160);
-  let r = mix(17, 10, diag);
-  let g = mix(21, 11, diag);
-  let b = mix(46, 24, diag);
+function arcCSdf(sx, sy) {
+  // Bold friendly rounded "C" matching the classic Crebhar mark (opening right [-46deg, +46deg])
+  const cx = 48;
+  const cy = 50;
+  const r = 24.5;
+  const halfStroke = 6.7;
+  const openHalf = (47 * Math.PI) / 180;
+  const dx = sx - cx;
+  const dy = sy - cy;
+  const dist = Math.hypot(dx, dy);
+  const angle = Math.atan2(dy, dx);
 
-  // Soft indigo bloom (top-left)
-  const dIndigo = Math.hypot(nx - 26, ny - 24) / 72;
-  const indigoGlow = Math.pow(clamp01(1 - dIndigo), 1.8) * 0.78;
-  r = mix(r, 99, indigoGlow);
-  g = mix(g, 102, indigoGlow);
-  b = mix(b, 241, indigoGlow);
+  if (Math.abs(angle) >= openHalf) {
+    return Math.abs(dist - r) - halfStroke;
+  }
+  const tx = cx + r * Math.cos(-openHalf);
+  const ty = cy + r * Math.sin(-openHalf);
+  const bx = cx + r * Math.cos(openHalf);
+  const by = cy + r * Math.sin(openHalf);
+  return Math.min(Math.hypot(sx - tx, sy - ty), Math.hypot(sx - bx, sy - by)) - halfStroke;
+}
 
-  // Subtle violet rim bloom (bottom-right)
-  const dViolet = Math.hypot(nx - 84, ny - 84) / 68;
-  const violetGlow = Math.pow(clamp01(1 - dViolet), 2.1) * 0.42;
-  r = mix(r, 129, violetGlow);
-  g = mix(g, 140, violetGlow);
-  b = mix(b, 248, violetGlow);
+function checkmarkSdf(sx, sy) {
+  // Warm bold rounded checkmark nestled cleanly inside the "C" with breathing room
+  const halfStroke = 4.6;
+  const d1 = distToSegment(sx, sy, 41.8, 50.4, 48.6, 57.2);
+  const d2 = distToSegment(sx, sy, 48.6, 57.2, 60.8, 44.4);
+  return Math.min(d1, d2) - halfStroke;
+}
 
-  // Very subtle warm top-right highlight
-  const dCyan = Math.hypot(nx - 76, ny - 26) / 56;
-  const cyanGlow = Math.pow(clamp01(1 - dCyan), 2.2) * 0.24;
-  r = mix(r, 56, cyanGlow);
-  g = mix(g, 189, cyanGlow);
-  b = mix(b, 248, cyanGlow);
+/**
+ * Full-bleed vibrant purple-violet aurora mesh (#7B6CFF -> #5B4BFF -> #3E2FD4)
+ * with soft luminous refraction blobs for authentic glassmorphism depth.
+ */
+function renderGlassBackgroundPixel(nx, ny, buf, idx) {
+  const diag = clamp01((nx * 0.65 + ny * 0.78) / 140);
+  let r = mix(123, 56, diag);
+  let g = mix(106, 40, diag);
+  let b = mix(255, 212, diag);
+
+  // Top-left luminous lavender glass light source
+  const dTopLeft = Math.hypot(nx - 18, ny - 16) / 68;
+  const topLeftGlow = Math.pow(clamp01(1 - dTopLeft), 1.9) * 0.58;
+  r = mix(r, 178, topLeftGlow);
+  g = mix(g, 168, topLeftGlow);
+  b = mix(b, 255, topLeftGlow);
+
+  // Warm magenta-violet refracted orb behind bottom-right edge
+  const dMagenta = Math.hypot(nx - 88, ny - 86) / 64;
+  const magentaGlow = Math.pow(clamp01(1 - dMagenta), 2.1) * 0.42;
+  r = mix(r, 148, magentaGlow);
+  g = mix(g, 82, magentaGlow);
+  b = mix(b, 255, magentaGlow);
+
+  // Subtle warm amber bokeh behind the checkmark region for glass tint feel
+  const dAmber = Math.hypot(nx - 58, ny - 54) / 38;
+  const amberTint = Math.pow(clamp01(1 - dAmber), 2.3) * 0.22;
+  r = mix(r, 255, amberTint);
+  g = mix(g, 168, amberTint);
+  b = mix(b, 92, amberTint);
+
+  // Crisp subtle icy cyan rim highlight top-right
+  const dCyan = Math.hypot(nx - 86, ny - 18) / 52;
+  const cyanGlow = Math.pow(clamp01(1 - dCyan), 2.4) * 0.28;
+  r = mix(r, 140, cyanGlow);
+  g = mix(g, 210, cyanGlow);
+  b = mix(b, 255, cyanGlow);
 
   buf[idx] = Math.round(r);
   buf[idx + 1] = Math.round(g);
@@ -131,20 +170,54 @@ function renderBackgroundPixel(nx, ny, buf, idx) {
   buf[idx + 3] = 255;
 }
 
+function renderGlassOverlayLayer(nx, ny, buf, idx, halfW, halfH, cornerR, aa) {
+  // Soft drop shadow beneath the frosted glass inner card
+  const dShadow = roundedBoxSdf(nx - 50, ny - 52.8, halfW, halfH, cornerR);
+  const shadowA = (1 - smoothstep(-2, 11, dShadow)) * 0.24;
+  if (shadowA > 0) {
+    blendPixel(buf, idx, 24, 14, 96, shadowA);
+  }
+
+  // Translucent frosted glass plate
+  const dGlass = roundedBoxSdf(nx - 50, ny - 50, halfW, halfH, cornerR);
+  const glassFillA = 1 - smoothstep(-aa * 0.45, aa * 0.45, dGlass);
+  if (glassFillA > 0) {
+    // Diagonal bright frost gradient across plate
+    const frostT = clamp01((nx * 0.7 + ny * 0.9 - 18) / 110);
+    const fillAlpha = mix(0.28, 0.08, frostT) * glassFillA;
+    blendPixel(buf, idx, 255, 255, 255, fillAlpha);
+
+    // Subtle specular diagonal sheen band in upper-left quadrant
+    const sheenCoord = (nx - 14) * 0.65 + (ny - 12) * 1.0;
+    const sheenBand = (1 - smoothstep(10, 52, sheenCoord)) * (1 - smoothstep(0, 12, -sheenCoord));
+    if (sheenBand > 0) {
+      blendPixel(buf, idx, 255, 255, 255, sheenBand * 0.16 * glassFillA);
+    }
+
+    // Fine top-left bright rim-light reflection (classic glassification border)
+    const borderDist = Math.abs(dGlass + 0.65);
+    const borderMask = 1 - smoothstep(0, 1.35, borderDist);
+    if (borderMask > 0) {
+      const rimDir = clamp01(1 - (nx + ny - 30) / 118);
+      const rimAlpha = mix(0.2, 0.74, rimDir) * borderMask * glassFillA;
+      blendPixel(buf, idx, 245, 242, 255, rimAlpha);
+    }
+  }
+}
+
 /**
- * Renders the modern Crebhar Life OS emblem:
- * Precision open orbital "C" arc + luminous inner 4-point compass spark.
+ * Renders the Crebhar glassification brand assets:
+ * Purple-violet aurora backdrop + frosted translucent glass plate + crisp white C + saffron check.
  */
 function renderCrebharAsset(size, options = {}) {
   const {
     mode = 'fullBleed', // 'fullBleed' | 'roundedCard' | 'foregroundOnly' | 'bgOnly'
     markScale = 1.0,
     monochrome = false,
-    darkInk = false,
   } = options;
 
   const buf = Buffer.alloc(size * size * 4);
-  const aa = Math.max(0.22, (1.4 * 100) / size);
+  const aa = Math.max(0.22, (1.45 * 100) / size);
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -153,82 +226,91 @@ function renderCrebharAsset(size, options = {}) {
       const ny = ((y + 0.5) / size) * 100;
 
       if (mode === 'fullBleed' || mode === 'bgOnly') {
-        renderBackgroundPixel(nx, ny, buf, idx);
+        renderGlassBackgroundPixel(nx, ny, buf, idx);
+        if (mode === 'fullBleed') {
+          // Baked frosted glass squircle plate inside full-bleed square (zero white corners!)
+          renderGlassOverlayLayer(nx, ny, buf, idx, 41.5, 41.5, 20.5, aa);
+        }
         if (mode === 'bgOnly') continue;
       } else if (mode === 'roundedCard') {
         const dBox = roundedBoxSdf(nx - 50, ny - 50, 46, 46, 22);
         const boxAlpha = 1 - smoothstep(-aa * 0.4, aa * 0.4, dBox);
         if (boxAlpha > 0) {
           const tmp = Buffer.alloc(4);
-          renderBackgroundPixel(nx, ny, tmp, 0);
+          renderGlassBackgroundPixel(nx, ny, tmp, 0);
           blendPixel(buf, idx, tmp[0], tmp[1], tmp[2], boxAlpha);
+          renderGlassOverlayLayer(nx, ny, buf, idx, 41, 41, 19.5, aa);
         }
       }
 
       const sx = 50 + (nx - 50) / markScale;
       const sy = 50 + (ny - 50) / markScale;
-      const dx = sx - 50;
-      const dy = sy - 50;
 
-      // Soft inner halo behind mark on full/card icons
-      if (!monochrome && (mode === 'fullBleed' || mode === 'roundedCard')) {
-        const dHalo = Math.hypot(dx, dy) / 34;
-        const haloA = Math.pow(clamp01(1 - dHalo), 2.5) * 0.22;
-        blendPixel(buf, idx, 165, 180, 252, haloA);
+      if (mode === 'foregroundOnly' && !monochrome) {
+        // Subtle frosted glass badge behind mark on Android adaptive foreground
+        renderGlassOverlayLayer(sx, sy, buf, idx, 39.5, 39.5, 19.5, aa);
       }
 
-      // 1) Precision geometric orbital "C" ring (opening symmetrically on right [-42deg, +42deg])
-      const distCenter = Math.hypot(dx, dy);
-      const angle = Math.atan2(dy, dx);
-      const openHalf = (42 * Math.PI) / 180;
-      const arcRadius = 25.5;
-      const halfStroke = 4.6;
+      const dArc = arcCSdf(sx, sy);
+      const dCheck = checkmarkSdf(sx, sy);
 
-      let dArc;
-      if (Math.abs(angle) >= openHalf) {
-        dArc = Math.abs(distCenter - arcRadius) - halfStroke;
-      } else {
-        const tx = 50 + arcRadius * Math.cos(-openHalf);
-        const ty = 50 + arcRadius * Math.sin(-openHalf);
-        const bx = 50 + arcRadius * Math.cos(openHalf);
-        const by = 50 + arcRadius * Math.sin(openHalf);
-        dArc = Math.min(Math.hypot(sx - tx, sy - ty), Math.hypot(sx - bx, sy - by)) - halfStroke;
-      }
+      if (!monochrome) {
+        // Soft floating 3D shadow below the white "C"
+        const dArcShadow = arcCSdf(sx, sy - 2.3);
+        const arcShadowA = (1 - smoothstep(-1.5, 5.2, dArcShadow)) * 0.24;
+        if (arcShadowA > 0) {
+          blendPixel(buf, idx, 31, 18, 118, arcShadowA);
+        }
 
-      const ringAlpha = 1 - smoothstep(-aa * 0.45, aa * 0.45, dArc);
-      if (ringAlpha > 0) {
-        if (darkInk) {
-          blendPixel(buf, idx, 24, 24, 38, ringAlpha);
-        } else if (monochrome) {
-          blendPixel(buf, idx, 255, 255, 255, ringAlpha);
-        } else {
-          // Subtle icy top-to-soft-silver sheen
-          const sheen = clamp01((sy - 20) / 60);
-          blendPixel(buf, idx, mix(255, 224, sheen), mix(255, 231, sheen), 255, ringAlpha);
+        // Soft warm shadow below the saffron checkmark
+        const dCheckShadow = checkmarkSdf(sx, sy - 2.2);
+        const checkShadowA = (1 - smoothstep(-1.2, 4.4, dCheckShadow)) * 0.26;
+        if (checkShadowA > 0) {
+          blendPixel(buf, idx, 45, 22, 108, checkShadowA);
         }
       }
 
-      // 2) Inner crisp 4-point Life OS star centered at (50.5, 50)
-      const dStar = fourPointStarSdf(sx - 50.5, sy - 50, 12.2);
-      const starAlpha = 1 - smoothstep(-aa * 0.4, aa * 0.4, dStar);
-      if (starAlpha > 0) {
+      // 1) Crisp glossy white "C" arc
+      const arcAlpha = 1 - smoothstep(-aa * 0.45, aa * 0.45, dArc);
+      if (arcAlpha > 0) {
         if (monochrome) {
-          blendPixel(buf, idx, 255, 255, 255, starAlpha);
+          blendPixel(buf, idx, 255, 255, 255, arcAlpha);
         } else {
-          // Crisp cyan-to-white spark
-          const st = clamp01((sy - 38) / 24);
-          blendPixel(buf, idx, mix(224, 96, st), mix(247, 195, st), 255, starAlpha);
+          // Subtle glass sheen across white arc (pure white top -> soft lavender-ice bottom)
+          const t = clamp01((sy - 20) / 60);
+          const r = mix(255, 238, t);
+          const g = mix(255, 237, t);
+          const b = 255;
+          blendPixel(buf, idx, r, g, b, arcAlpha);
+
+          // Tiny crisp upper-edge highlight inside the C stroke
+          const innerSpec = 1 - smoothstep(-1.0, 2.2, Math.abs(dArc + 1.4));
+          const topBias = clamp01(1 - (sy - 22) / 48);
+          if (innerSpec * topBias > 0) {
+            blendPixel(buf, idx, 255, 255, 255, innerSpec * topBias * 0.35 * arcAlpha);
+          }
         }
       }
 
-      // 3) Luminous accent node hovering cleanly at the open mouth of the arc (75, 50)
-      const dDot = Math.hypot(sx - 75.5, sy - 50) - 4.7;
-      const dotAlpha = 1 - smoothstep(-aa * 0.4, aa * 0.4, dDot);
-      if (dotAlpha > 0) {
+      // 2) Vibrant warm saffron-amber checkmark (#FFB84D -> #FF8A00)
+      const checkAlpha = 1 - smoothstep(-aa * 0.45, aa * 0.45, dCheck);
+      if (checkAlpha > 0) {
         if (monochrome) {
-          blendPixel(buf, idx, 255, 255, 255, dotAlpha);
+          // Punch subtle contrast only when monochrome icon (white check with slight separation)
+          blendPixel(buf, idx, 255, 255, 255, checkAlpha);
         } else {
-          blendPixel(buf, idx, 255, 179, 71, dotAlpha);
+          const ct = clamp01((sy - 38) / 26);
+          const r = 255;
+          const g = mix(190, 138, ct);
+          const b = mix(68, 4, ct);
+          blendPixel(buf, idx, r, g, b, checkAlpha);
+
+          // Soft glossy top edge along checkmark
+          const cSpec = 1 - smoothstep(-0.8, 1.8, Math.abs(dCheck + 1.1));
+          const cTopBias = clamp01(1 - (sy - 39) / 20);
+          if (cSpec * cTopBias > 0) {
+            blendPixel(buf, idx, 255, 240, 200, cSpec * cTopBias * 0.42 * checkAlpha);
+          }
         }
       }
     }
@@ -239,17 +321,18 @@ function renderCrebharAsset(size, options = {}) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-// Full-bleed 1024x1024 for iOS App Store / Expo (no baked white corners!)
+// Full-bleed 1024x1024 (zero white corners on iOS/Android)
 fs.writeFileSync(
   path.join(OUT_DIR, 'icon.png'),
-  renderCrebharAsset(1024, { mode: 'fullBleed', markScale: 0.94 })
+  renderCrebharAsset(1024, { mode: 'fullBleed', markScale: 0.96 })
 );
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'splash-icon.png'),
-  renderCrebharAsset(512, { mode: 'roundedCard', markScale: 0.9 })
+  renderCrebharAsset(512, { mode: 'roundedCard', markScale: 0.92 })
 );
 
+// Android adaptive foreground (safe zone = 66% center)
 fs.writeFileSync(
   path.join(OUT_DIR, 'android-icon-foreground.png'),
   renderCrebharAsset(1024, { mode: 'foregroundOnly', markScale: 0.66 })
@@ -267,7 +350,7 @@ fs.writeFileSync(
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'favicon.png'),
-  renderCrebharAsset(64, { mode: 'roundedCard', markScale: 0.94 })
+  renderCrebharAsset(64, { mode: 'roundedCard', markScale: 0.96 })
 );
 
 fs.writeFileSync(
@@ -275,4 +358,4 @@ fs.writeFileSync(
   renderCrebharAsset(96, { mode: 'foregroundOnly', monochrome: true, markScale: 1.0 })
 );
 
-console.log('Generated new Crebhar Life OS brand assets in', OUT_DIR);
+console.log('Generated glassification Crebhar brand assets in', OUT_DIR);

@@ -1,7 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fingerprint, Lock, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  AppState,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { useVaultScreenProtection } from '@/core/security';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
@@ -93,116 +103,134 @@ export function VaultLockGate({ children }: { children: ReactNode }) {
   const activeError = localMsg ?? error;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
-        <View style={[styles.iconWrap, { backgroundColor: colors.accentTint }]}>
-          <Lock size={28} color={colors.accent} />
-        </View>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.container, { backgroundColor: colors.bg }]}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollCenter}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
+          <View style={[styles.iconWrap, { backgroundColor: colors.accentTint }]}>
+            <Lock size={28} color={colors.accent} />
+          </View>
 
-        <Text style={[styles.title, { color: colors.ink }]}>
-          {!lockChecked
-            ? 'Vault check ho raha hai...'
-            : pinConfigured
-              ? 'Vault Locked'
-              : 'Vault PIN set karo'}
-        </Text>
+          <Text style={[styles.title, { color: colors.ink }]}>
+            {!lockChecked
+              ? 'Vault check ho raha hai...'
+              : pinConfigured
+                ? 'Vault Locked'
+                : 'Vault PIN set karo'}
+          </Text>
 
-        <Text style={[styles.subtitle, { color: colors.mute }]}>
-          {pinConfigured
-            ? 'Screenshots blocked hain (FLAG_SECURE). Khole ke liye PIN ya Fingerprint use karo.'
-            : 'Documents private folder me save hote hain. Ek 4–6 digit PIN banao.'}
-        </Text>
+          <Text style={[styles.subtitle, { color: colors.mute }]}>
+            {pinConfigured
+              ? 'Screenshots blocked hain (FLAG_SECURE). Khole ke liye PIN ya Fingerprint use karo.'
+              : 'Documents private folder me save hote hain. Ek 4–6 digit PIN banao.'}
+          </Text>
 
-        {lockChecked ? (
-          <>
-            <TextInput
-              value={pin}
-              onChangeText={(v) => {
-                setPin(v.replace(/\D/g, '').slice(0, 6));
-                if (activeError) {
-                  setLocalMsg(null);
-                  clearError();
-                }
-              }}
-              keyboardType="number-pad"
-              secureTextEntry
-              placeholder="4–6 digit PIN"
-              placeholderTextColor={colors.mute}
-              style={[
-                styles.input,
-                { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
-              ]}
-            />
-
-            {!pinConfigured ? (
+          {lockChecked ? (
+            <>
               <TextInput
-                value={confirmPin}
+                value={pin}
                 onChangeText={(v) => {
-                  setConfirmPin(v.replace(/\D/g, '').slice(0, 6));
-                  if (localMsg) setLocalMsg(null);
+                  setPin(v.replace(/\D/g, '').slice(0, 6));
+                  if (activeError) {
+                    setLocalMsg(null);
+                    clearError();
+                  }
                 }}
                 keyboardType="number-pad"
                 secureTextEntry
-                placeholder="PIN dobara likho"
+                placeholder="4–6 digit PIN"
                 placeholderTextColor={colors.mute}
+                returnKeyType={pinConfigured ? 'done' : 'next'}
+                onSubmitEditing={() => {
+                  if (pinConfigured) void handleUnlockPin();
+                }}
                 style={[
                   styles.input,
                   { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
                 ]}
               />
-            ) : null}
 
-            {activeError ? (
-              <Text style={[styles.errorText, { color: colors.bad }]}>{activeError}</Text>
-            ) : null}
+              {!pinConfigured ? (
+                <TextInput
+                  value={confirmPin}
+                  onChangeText={(v) => {
+                    setConfirmPin(v.replace(/\D/g, '').slice(0, 6));
+                    if (localMsg) setLocalMsg(null);
+                  }}
+                  keyboardType="number-pad"
+                  secureTextEntry
+                  placeholder="PIN dobara likho"
+                  placeholderTextColor={colors.mute}
+                  returnKeyType="done"
+                  onSubmitEditing={() => void handleSetupPin()}
+                  style={[
+                    styles.input,
+                    { backgroundColor: colors.bg, color: colors.ink, borderColor: colors.line },
+                  ]}
+                />
+              ) : null}
 
-            <Pressable
-              onPress={() => void (pinConfigured ? handleUnlockPin() : handleSetupPin())}
-              style={({ pressed }) => [styles.primaryWrap, { opacity: pressed ? 0.88 : 1 }]}
-            >
-              <LinearGradient
-                colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.primaryBtn}
-              >
-                <Text style={[styles.primaryText, { color: colors.onAccent }]}>
-                  {pinConfigured ? 'PIN se kholo' : 'PIN set & Vault kholo'}
-                </Text>
-              </LinearGradient>
-            </Pressable>
+              {activeError ? (
+                <Text style={[styles.errorText, { color: colors.bad }]}>{activeError}</Text>
+              ) : null}
 
-            {pinConfigured && biometricAvailable && biometricEnabled ? (
               <Pressable
-                onPress={() => {
-                  void triggerLightHaptic();
-                  void unlockWithBiometrics();
-                }}
-                style={[styles.bioBtn, { backgroundColor: colors.bg }]}
+                onPress={() => void (pinConfigured ? handleUnlockPin() : handleSetupPin())}
+                style={({ pressed }) => [styles.primaryWrap, { opacity: pressed ? 0.88 : 1 }]}
               >
-                <Fingerprint size={18} color={colors.accent} />
-                <Text style={[styles.bioText, { color: colors.accent }]}>
-                  Fingerprint / Face se kholo
-                </Text>
+                <LinearGradient
+                  colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={[styles.primaryText, { color: colors.onAccent }]}>
+                    {pinConfigured ? 'PIN se kholo' : 'PIN set & Vault kholo'}
+                  </Text>
+                </LinearGradient>
               </Pressable>
-            ) : null}
 
-            <View style={styles.securityNote}>
-              <ShieldCheck size={14} color={colors.ok} />
-              <Text style={[styles.securityNoteText, { color: colors.mute }]}>
-                1 min background pe auto-lock · AI ko vault data kabhi nahi jata
-              </Text>
-            </View>
-          </>
-        ) : null}
-      </View>
-    </View>
+              {pinConfigured && biometricAvailable && biometricEnabled ? (
+                <Pressable
+                  onPress={() => {
+                    void triggerLightHaptic();
+                    void unlockWithBiometrics();
+                  }}
+                  style={[styles.bioBtn, { backgroundColor: colors.bg }]}
+                >
+                  <Fingerprint size={18} color={colors.accent} />
+                  <Text style={[styles.bioText, { color: colors.accent }]}>
+                    Fingerprint / Face se kholo
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <View style={styles.securityNote}>
+                <ShieldCheck size={14} color={colors.ok} />
+                <Text style={[styles.securityNoteText, { color: colors.mute }]}>
+                  1 min background pe auto-lock · AI ko vault data kabhi nahi jata
+                </Text>
+              </View>
+            </>
+          ) : null}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollCenter: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,

@@ -204,14 +204,18 @@ export default function SettingsScreen() {
   };
 
   const handleStartRestore = async () => {
-    const picked = await DocumentPicker.getDocumentAsync({
-      type: ['application/zip', 'application/octet-stream', '*/*'],
-      copyToCacheDirectory: true,
-    });
-    if (picked.canceled || !picked.assets[0]?.uri) return;
-    setPickedRestoreUri(picked.assets[0].uri);
-    setBackupError(null);
-    setBackupModalMode('restore');
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ['application/zip', 'application/octet-stream', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled || !picked.assets[0]?.uri) return;
+      setPickedRestoreUri(picked.assets[0].uri);
+      setBackupError(null);
+      setBackupModalMode('restore');
+    } catch {
+      setStatusBanner({ tone: 'error', text: 'Could not open file picker.' });
+    }
   };
 
   const handleRunBackupAction = async () => {
@@ -281,7 +285,7 @@ export default function SettingsScreen() {
         <View style={styles.brandInfo}>
           <Text style={[styles.brandTitle, { color: colors.ink }]}>Crebhar</Text>
           <Text style={[styles.brandMeta, { color: colors.mute }]}>
-            {t('settings_version_label')} · {Constants.expoConfig?.version ?? '3.0.0'}
+            {t('settings_version_label')} · {Constants.expoConfig?.version ?? '3.1.0'}
           </Text>
         </View>
       </View>
@@ -543,6 +547,10 @@ export default function SettingsScreen() {
               setLastBackupAt(null);
               setEraseModalOpen(false);
               showToast('All local data erased');
+            })
+            .catch(() => {
+              setEraseModalOpen(false);
+              setStatusBanner({ tone: 'error', text: 'Could not finish erasing local data.' });
             })
             .finally(() => setEraseBusy(false));
         }}

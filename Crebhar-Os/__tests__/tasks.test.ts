@@ -216,4 +216,45 @@ describe('useTasksStore persistence and rollback', () => {
     expect(res?.title).toBe('Updated title');
     expect(useTasksStore.getState().tasks[0]?.priority).toBe(2);
   });
+
+  it('still saves task cleanly when alarm scheduling fails on a restricted device', async () => {
+    const notifications = jest.requireMock('expo-notifications') as {
+      scheduleNotificationAsync: jest.Mock;
+    };
+    notifications.scheduleNotificationAsync.mockRejectedValueOnce(new Error('Exact alarm blocked'));
+    notifications.scheduleNotificationAsync.mockRejectedValueOnce(new Error('Notifications off'));
+
+    const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 19);
+    const createdTask = makeTask({
+      id: 60,
+      title: 'Alarm restricted task',
+      dueAt: futureIso,
+      alarmOn: true,
+    });
+    jest.spyOn(repo, 'createTaskRecord').mockResolvedValueOnce(createdTask);
+
+    const saved = await useTasksStore.getState().addTask({
+      title: 'Alarm restricted task',
+      dayChoice: 'today',
+      timeHHMM: '23:00',
+      priority: 1,
+      alarmOn: true,
+    });
+
+    expect(saved?.id).toBe(60);
+    expect(useTasksStore.getState().tasks.some((t) => t.id === 60)).toBe(true);
+    expect(useTasksStore.getState().error).toBeNull();
+  });
+
+  it('increments sheetSession on openAddSheet and clears state cleanly on closeAddSheet', () => {
+    const initialSession = useTasksStore.getState().sheetSession;
+    useTasksStore.getState().openAddSheet('tomorrow');
+    expect(useTasksStore.getState().addSheetOpen).toBe(true);
+    expect(useTasksStore.getState().addSheetDefaultDay).toBe('tomorrow');
+    expect(useTasksStore.getState().sheetSession).toBe(initialSession + 1);
+
+    useTasksStore.getState().closeAddSheet();
+    expect(useTasksStore.getState().addSheetOpen).toBe(false);
+    expect(useTasksStore.getState().editingTask).toBeNull();
+  });
 });

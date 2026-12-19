@@ -129,14 +129,21 @@ export default function GoalsScreen() {
   const handleAddMilestone = async (goalId: number) => {
     const text = (milestoneInputs[goalId] ?? '').trim();
     if (!text) return;
-    await addMilestone({ goalId, title: text });
-    setMilestoneInputs((prev) => ({ ...prev, [goalId]: '' }));
+    try {
+      await addMilestone({ goalId, title: text });
+      setMilestoneInputs((prev) => ({ ...prev, [goalId]: '' }));
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not add milestone.',
+      });
+    }
   };
 
   const handleAddLinkedTask = async (goalId: number, workspaceId: number) => {
     const text = (taskInputs[goalId] ?? '').trim();
     if (!text) return;
-    await addTask({
+    const created = await addTask({
       title: text,
       dayChoice: 'today',
       timeHHMM: '10:00',
@@ -146,8 +153,15 @@ export default function GoalsScreen() {
       goalId,
       module: 'goals',
     });
-    setTaskInputs((prev) => ({ ...prev, [goalId]: '' }));
-    setBanner({ tone: 'success', text: 'Task linked and added to Today.' });
+    if (created) {
+      setTaskInputs((prev) => ({ ...prev, [goalId]: '' }));
+      setBanner({ tone: 'success', text: 'Task linked and added to Today.' });
+    } else {
+      setBanner({
+        tone: 'error',
+        text: useTasksStore.getState().error ?? 'Could not link task.',
+      });
+    }
   };
 
   return (
@@ -307,6 +321,8 @@ export default function GoalsScreen() {
                     }
                     placeholder="Add milestone..."
                     placeholderTextColor={colors.mute}
+                    returnKeyType="done"
+                    onSubmitEditing={() => void handleAddMilestone(goal.id)}
                     style={[
                       styles.inlineInput,
                       { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
@@ -326,6 +342,8 @@ export default function GoalsScreen() {
                     onChangeText={(txt) => setTaskInputs((prev) => ({ ...prev, [goal.id]: txt }))}
                     placeholder="Link Today task..."
                     placeholderTextColor={colors.mute}
+                    returnKeyType="done"
+                    onSubmitEditing={() => void handleAddLinkedTask(goal.id, goal.workspaceId)}
                     style={[
                       styles.inlineInput,
                       { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },

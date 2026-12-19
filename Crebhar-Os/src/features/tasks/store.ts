@@ -97,10 +97,14 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     try {
       let created = await createTaskRecord(input);
       if (created.alarmOn && created.dueAt) {
-        const notifId = await scheduleTaskAlarm(created);
-        if (notifId) {
-          const synced = await updateTaskNotifId(created.id, notifId);
-          if (synced) created = synced;
+        try {
+          const notifId = await scheduleTaskAlarm(created);
+          if (notifId) {
+            const synced = await updateTaskNotifId(created.id, notifId);
+            if (synced) created = synced;
+          }
+        } catch {
+          // Alarm scheduling must never fail task creation
         }
       }
 
@@ -130,9 +134,13 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       if (!updated) return null;
 
       if (updated.alarmOn && updated.dueAt && updated.doneAt === null) {
-        const nextNotifId = await scheduleTaskAlarm(updated);
-        if (nextNotifId) {
-          updated = (await updateTaskNotifId(taskId, nextNotifId)) ?? updated;
+        try {
+          const nextNotifId = await scheduleTaskAlarm(updated);
+          if (nextNotifId) {
+            updated = (await updateTaskNotifId(taskId, nextNotifId)) ?? updated;
+          }
+        } catch {
+          // Keep saved task changes even if alarm scheduling fails
         }
       }
 
@@ -176,9 +184,13 @@ export const useTasksStore = create<TasksState>((set, get) => ({
           updated = (await updateTaskNotifId(taskId, null)) ?? updated;
         }
       } else if (updated && updated.alarmOn && updated.dueAt) {
-        const notifId = await scheduleTaskAlarm(updated);
-        if (notifId) {
-          updated = (await updateTaskNotifId(taskId, notifId)) ?? updated;
+        try {
+          const notifId = await scheduleTaskAlarm(updated);
+          if (notifId) {
+            updated = (await updateTaskNotifId(taskId, notifId)) ?? updated;
+          }
+        } catch {
+          // Ignore alarm failure during undo-done
         }
       }
 
@@ -219,9 +231,13 @@ export const useTasksStore = create<TasksState>((set, get) => ({
               module: existing.module,
             });
             if (spawned.alarmOn && spawned.dueAt) {
-              const notifId = await scheduleTaskAlarm(spawned);
-              if (notifId) {
-                spawned = (await updateTaskNotifId(spawned.id, notifId)) ?? spawned;
+              try {
+                const notifId = await scheduleTaskAlarm(spawned);
+                if (notifId) {
+                  spawned = (await updateTaskNotifId(spawned.id, notifId)) ?? spawned;
+                }
+              } catch {
+                // Keep repeated task even if alarm scheduling fails
               }
             }
             set((state) => ({
@@ -298,12 +314,17 @@ export const useTasksStore = create<TasksState>((set, get) => ({
 
     try {
       await cancelTaskAlarm(existing.notifId);
-      const nextNotifId = await scheduleTaskAlarm({
-        ...existing,
-        dueAt: nextDueAt,
-        alarmOn: true,
-        doneAt: null,
-      });
+      let nextNotifId: string | null = null;
+      try {
+        nextNotifId = await scheduleTaskAlarm({
+          ...existing,
+          dueAt: nextDueAt,
+          alarmOn: true,
+          doneAt: null,
+        });
+      } catch {
+        nextNotifId = null;
+      }
 
       const updated = await updateTaskAlarmFields(taskId, {
         alarmOn: true,
@@ -376,9 +397,13 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     try {
       let restored = await restoreTaskRecord({ ...deleted, notifId: null });
       if (restored.alarmOn && restored.doneAt === null && restored.dueAt) {
-        const nextId = await scheduleTaskAlarm(restored);
-        if (nextId) {
-          restored = (await updateTaskNotifId(restored.id, nextId)) ?? restored;
+        try {
+          const nextId = await scheduleTaskAlarm(restored);
+          if (nextId) {
+            restored = (await updateTaskNotifId(restored.id, nextId)) ?? restored;
+          }
+        } catch {
+          // Restore task even if alarm scheduling fails
         }
       }
       set((state) => ({

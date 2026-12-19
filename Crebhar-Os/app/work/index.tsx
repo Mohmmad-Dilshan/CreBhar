@@ -329,6 +329,30 @@ export default function WorkScreen() {
                 onChangeText={setKanbanTitle}
                 placeholder="Add priority work task..."
                 placeholderTextColor={colors.mute}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  const clean = kanbanTitle.trim();
+                  if (!clean) return;
+                  void addTask({
+                    title: clean,
+                    dayChoice: 'today',
+                    timeHHMM: '11:00',
+                    priority: 2,
+                    alarmOn: false,
+                    workspaceId: activeWriteWsId,
+                    module: 'work',
+                  }).then((created) => {
+                    if (created) {
+                      setKanbanTitle('');
+                      setBanner({ tone: 'success', text: 'Work task added.' });
+                    } else {
+                      setBanner({
+                        tone: 'error',
+                        text: useTasksStore.getState().error ?? 'Could not add task.',
+                      });
+                    }
+                  });
+                }}
                 style={[
                   styles.input,
                   { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
@@ -346,8 +370,17 @@ export default function WorkScreen() {
                     alarmOn: false,
                     workspaceId: activeWriteWsId,
                     module: 'work',
+                  }).then((created) => {
+                    if (created) {
+                      setKanbanTitle('');
+                      setBanner({ tone: 'success', text: 'Work task added.' });
+                    } else {
+                      setBanner({
+                        tone: 'error',
+                        text: useTasksStore.getState().error ?? 'Could not add task.',
+                      });
+                    }
                   });
-                  setKanbanTitle('');
                 }}
                 style={[styles.saveBtn, { backgroundColor: colors.accent }]}
               >

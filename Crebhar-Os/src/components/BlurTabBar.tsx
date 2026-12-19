@@ -18,6 +18,9 @@ import { useTasksStore } from '@/features/tasks';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
+const FAB_SIZE = 58;
+const FAB_OVERHANG = 24;
+
 const TAB_LABEL_KEYS = {
   index: 'tab_today',
   plan: 'tab_plan',
@@ -47,6 +50,8 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
   const activeRouteName = routes[state.index]?.name;
   const leftRoutes = routes.slice(0, 2);
   const rightRoutes = routes.slice(2, 4);
+  const bottomPad = Math.max(insets.bottom, spacing.sm);
+  const barHeight = 60 + bottomPad;
 
   const renderTab = (route: (typeof routes)[number], index: number) => {
     const isFocused = state.index === index;
@@ -91,7 +96,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
 
   const handleFabPressIn = () => {
     if (reducedMotion) return;
-    fabScale.set(withSpring(0.9, { damping: 14, stiffness: 260 }));
+    fabScale.set(withSpring(0.92, { damping: 14, stiffness: 260 }));
   };
 
   const handleFabPressOut = () => {
@@ -100,79 +105,116 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
   };
 
   return (
-    <View
-      style={[
-        styles.wrapper,
-        {
-          borderTopColor: colors.line,
-          paddingBottom: Math.max(insets.bottom, spacing.sm),
-        },
-      ]}
-    >
-      {Platform.OS === 'web' ? (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.tabBarBg }]} />
-      ) : (
-        <BlurView
-          intensity={75}
-          tint={resolved === 'dark' || resolved === 'midnight' ? 'dark' : 'light'}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
+    // Outer wrapper includes the protruding FAB area so Android ViewGroup never clips touches.
+    <View pointerEvents="box-none" style={[styles.outer, { height: barHeight + FAB_OVERHANG }]}>
       <View
-        pointerEvents="none"
         style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: colors.tabBarBg, opacity: Platform.OS === 'web' ? 0 : 0.72 },
+          styles.barSurface,
+          {
+            height: barHeight,
+            borderTopColor: colors.line,
+          },
         ]}
-      />
+      >
+        {Platform.OS === 'web' ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.tabBarBg }]} />
+        ) : (
+          <BlurView
+            intensity={78}
+            tint={resolved === 'dark' || resolved === 'midnight' ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.tabBarBg, opacity: Platform.OS === 'web' ? 0 : 0.74 },
+          ]}
+        />
+      </View>
 
-      <View style={styles.row}>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.tabsRow,
+          {
+            height: barHeight,
+            paddingBottom: bottomPad,
+          },
+        ]}
+      >
         {leftRoutes.map((route, idx) => renderTab(route, idx))}
-
-        <View style={styles.fabSlot}>
-          <Animated.View style={fabAnimStyle}>
-            <Pressable
-              onPress={handleFabPress}
-              onPressIn={handleFabPressIn}
-              onPressOut={handleFabPressOut}
-              accessibilityRole="button"
-              accessibilityLabel={t('today_add_first')}
-              style={styles.fabTouchable}
-            >
-              <LinearGradient
-                colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.fabGradient}
-              >
-                <Plus size={28} color={colors.onAccent} strokeWidth={2.4} />
-              </LinearGradient>
-            </Pressable>
-          </Animated.View>
-        </View>
-
+        <View pointerEvents="none" style={styles.fabSpacer} />
         {rightRoutes.map((route, idx) => renderTab(route, idx + 2))}
+      </View>
+
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.fabWrap,
+          {
+            bottom: bottomPad + 22,
+          },
+        ]}
+      >
+        <Animated.View style={fabAnimStyle}>
+          <Pressable
+            onPress={handleFabPress}
+            onPressIn={handleFabPressIn}
+            onPressOut={handleFabPressOut}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('today_add_first')}
+            style={({ pressed }) => [
+              styles.fabTouchable,
+              {
+                borderColor: 'rgba(255,255,255,0.45)',
+                opacity: pressed ? 0.92 : 1,
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.fabGradient}
+            >
+              <Plus size={28} color={colors.onAccent} strokeWidth={2.5} />
+            </LinearGradient>
+          </Pressable>
+        </Animated.View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
+  outer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
+  },
+  barSurface: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
-    overflow: 'visible',
+    overflow: 'hidden',
   },
-  row: {
+  tabsRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     paddingHorizontal: spacing.sm,
-    minHeight: 56,
   },
   tabItem: {
     flex: 1,
@@ -184,22 +226,27 @@ const styles = StyleSheet.create({
   tabLabel: {
     ...typography.tabLabel,
   },
-  fabSlot: {
-    flex: 1,
+  fabSpacer: {
+    width: FAB_SIZE + 14,
+  },
+  fabWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -26,
+    zIndex: 25,
   },
   fabTouchable: {
-    width: 56,
-    height: 56,
+    width: FAB_SIZE,
+    height: FAB_SIZE,
     borderRadius: radius.pill,
+    borderWidth: 1.5,
     overflow: 'hidden',
-    elevation: 8,
-    shadowColor: '#000',
+    elevation: 10,
+    shadowColor: '#4636E8',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    shadowOpacity: 0.34,
+    shadowRadius: 14,
   },
   fabGradient: {
     flex: 1,

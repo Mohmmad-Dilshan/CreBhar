@@ -132,6 +132,16 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
   - Full Edit + Delete + `ConfirmSheet` CRUD across Money, Notes, Ideas, Goals, Checklists, Habits, Study, Work, Travel, Home, Profile, and Vault
   - Empty states added on every tab (including `Study → Jobs`)
 
+- [x] **v3.1.0 — Glassification Icon, Button Reliability & Ease-of-Use Polish:**
+  - Restored iconic purple-violet `C` + saffron checkmark brand mark upgraded with layered frosted-glassmorphism (full-bleed aurora mesh, inner glass plate sheen, rim-light border, floating 3D shadow, matching `BrandLogo` SVG, adaptive icon & splash background `#5B4BFF`)
+  - Fixed Android `+` FAB touch clipping in `BlurTabBar` (protruding overhang now lies strictly inside the outer `pointerEvents="box-none"` wrapper)
+  - Replaced `@gorhom/bottom-sheet` in `AddTaskSheet` with a reliable native RN `<Modal>` + `KeyboardAvoidingView` + pinned header & primary `Add Task` footer button + quick `+3 Days` / `Next Week` chips + real store error surfacing
+  - Fixed task-save failure when Android blocks notification/alarm scheduling (wrapped `setNotificationChannelAsync`, `setNotificationCategoryAsync`, `bestEffort` fallback, and store alarm calls)
+  - Added hard JS fallback timer to `SplashOverlay` so reduced-motion or interrupted animations can never lock screen touches
+  - Added `statusBarTranslucent` and flexible scrolling to `FormSheet`/`ConfirmSheet`, plus `softwareKeyboardLayoutMode: "resize"` in `app.json`
+  - Pinned Agent composer above tab bar with auto-scrolling chat history and send spinner
+  - Added inline `+ Add Task` quick bar on `Today` screen, keyboard `returnKeyType="done"` across inline forms, and removed silent early returns / hidden background errors across `Money`, `Vault`, `Plan`, `Goals`, `Checklists`, `Work`, `Travel`, `Profile`, `Notes`, `Settings`, `VoiceCaptureModal`, and `VaultLockGate`
+
 ---
 
 ## Later

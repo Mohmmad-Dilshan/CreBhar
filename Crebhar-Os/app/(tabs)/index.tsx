@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Mic,
   Moon,
+  Plus,
   Sparkles,
   Sun,
   Sunrise,
@@ -92,46 +93,54 @@ export default function TodayScreen() {
   }, [selectedWorkspaceId, workspaces]);
 
   const handleVoiceConfirm = async (suggestion: VoiceParsedSuggestion) => {
-    if (suggestion.kind === 'focus') {
-      const mins = suggestion.focusMinutes ?? 25;
-      await startFocusTimer({
-        mode: mins === 50 ? '50' : mins === 5 ? '5' : mins === 25 ? '25' : 'custom',
-        minutes: mins,
-        workspaceId: activeWriteWsId,
-      });
-      showToast(`Focus ${mins} min started`);
-      router.push('/focus');
-      return;
-    }
-    if (suggestion.kind === 'money' && suggestion.moneyAmountRupees) {
-      const firstAcc = accounts.find((a) => !a.archived);
-      if (!firstAcc) {
-        router.push('/money');
+    try {
+      if (suggestion.kind === 'focus') {
+        const mins = suggestion.focusMinutes ?? 25;
+        await startFocusTimer({
+          mode: mins === 50 ? '50' : mins === 5 ? '5' : mins === 25 ? '25' : 'custom',
+          minutes: mins,
+          workspaceId: activeWriteWsId,
+        });
+        showToast(`Focus ${mins} min started`);
+        router.push('/focus');
         return;
       }
-      await addTransaction({
-        workspaceId: activeWriteWsId,
-        accountId: firstAcc.id,
-        kind: 'expense',
-        amountPaise: rupeesInputToPaise(suggestion.moneyAmountRupees),
-        date: formatLocalDateKey(new Date()),
-        note: suggestion.moneyNote ?? suggestion.rawText,
-      });
-      showToast(`Expense ₹${suggestion.moneyAmountRupees} saved`);
-      return;
-    }
-    if (suggestion.taskSuggestion) {
-      await addTask({
-        title: suggestion.taskSuggestion.title,
-        dayChoice: suggestion.taskSuggestion.dayChoice,
-        customDateKey: suggestion.taskSuggestion.dateKey,
-        timeHHMM: suggestion.taskSuggestion.timeHHMM ?? '09:00',
-        priority: suggestion.taskSuggestion.priority,
-        alarmOn: suggestion.taskSuggestion.alarmOn,
-        repeatRule: suggestion.taskSuggestion.repeatRule,
-        workspaceId: activeWriteWsId,
-      });
-      showToast('Task saved from voice');
+      if (suggestion.kind === 'money' && suggestion.moneyAmountRupees) {
+        const firstAcc = accounts.find((a) => !a.archived);
+        if (!firstAcc) {
+          router.push('/money');
+          return;
+        }
+        const savedTx = await addTransaction({
+          workspaceId: activeWriteWsId,
+          accountId: firstAcc.id,
+          kind: 'expense',
+          amountPaise: rupeesInputToPaise(suggestion.moneyAmountRupees),
+          date: formatLocalDateKey(new Date()),
+          note: suggestion.moneyNote ?? suggestion.rawText,
+        });
+        if (savedTx) {
+          showToast(`Expense ₹${suggestion.moneyAmountRupees} saved`);
+        }
+        return;
+      }
+      if (suggestion.taskSuggestion) {
+        const savedTask = await addTask({
+          title: suggestion.taskSuggestion.title,
+          dayChoice: suggestion.taskSuggestion.dayChoice,
+          customDateKey: suggestion.taskSuggestion.dateKey,
+          timeHHMM: suggestion.taskSuggestion.timeHHMM ?? '09:00',
+          priority: suggestion.taskSuggestion.priority,
+          alarmOn: suggestion.taskSuggestion.alarmOn,
+          repeatRule: suggestion.taskSuggestion.repeatRule,
+          workspaceId: activeWriteWsId,
+        });
+        if (savedTask) {
+          showToast('Task saved from voice');
+        }
+      }
+    } catch {
+      showToast('Could not save voice entry. Please try again.');
     }
   };
 
@@ -297,6 +306,30 @@ export default function TodayScreen() {
       </Pressable>
 
       <InlineBanner tone="error" message={error} onDismiss={clearError} />
+
+      {hasAnyTodayOrOverdue ? (
+        <Pressable
+          onPress={() => {
+            void triggerLightHaptic();
+            openAddSheet('today');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('today_add_first')}
+          style={({ pressed }) => [
+            styles.quickAddBar,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.line,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <View style={[styles.quickAddIcon, { backgroundColor: colors.accentTint }]}>
+            <Plus size={16} color={colors.accent} strokeWidth={2.5} />
+          </View>
+          <Text style={[styles.quickAddText, { color: colors.mute }]}>{t('today_add_first')}</Text>
+        </Pressable>
+      ) : null}
 
       {!hydrated ? (
         <View
@@ -469,5 +502,26 @@ const styles = StyleSheet.create({
     ...typography.caption,
     textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  quickAddBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.row,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    marginBottom: spacing.md,
+  },
+  quickAddIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickAddText: {
+    ...typography.body,
+    fontSize: 15,
   },
 });

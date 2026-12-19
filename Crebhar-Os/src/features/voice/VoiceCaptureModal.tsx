@@ -1,7 +1,16 @@
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Check, Mic, Square, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import { triggerLightHaptic } from '@/core/utils/haptics';
@@ -53,31 +62,44 @@ export function VoiceCaptureModal({ visible, onClose, onConfirm }: VoiceCaptureM
   const handleToggleListening = async () => {
     void triggerLightHaptic();
     if (recognizing) {
-      ExpoSpeechRecognitionModule.stop();
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {
+        // Ignore stop errors
+      }
       setRecognizing(false);
       return;
     }
     setStatusError(null);
-    const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-    if (!perm.granted) {
-      setStatusError('Microphone permission allow karo ya niche direct likho.');
-      return;
+    try {
+      const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!perm.granted) {
+        setStatusError('Allow microphone permission or type below.');
+        return;
+      }
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setStatusError('Speech recognition is unavailable on this device — type below.');
+        return;
+      }
+      ExpoSpeechRecognitionModule.start({
+        lang,
+        interimResults: true,
+        maxAlternatives: 1,
+        continuous: false,
+      });
+    } catch {
+      setRecognizing(false);
+      setStatusError('Voice input is unavailable right now — type below.');
     }
-    if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-      setStatusError('Is device par speech recognition service available nahi — niche type karo.');
-      return;
-    }
-    ExpoSpeechRecognitionModule.start({
-      lang,
-      interimResults: true,
-      maxAlternatives: 1,
-      continuous: false,
-    });
   };
 
   const handleClose = () => {
     if (recognizing) {
-      ExpoSpeechRecognitionModule.abort();
+      try {
+        ExpoSpeechRecognitionModule.abort();
+      } catch {
+        // Ignore abort errors
+      }
       setRecognizing(false);
     }
     setTranscript('');
@@ -97,8 +119,17 @@ export function VoiceCaptureModal({ visible, onClose, onConfirm }: VoiceCaptureM
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="fade"
+      onRequestClose={handleClose}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[styles.backdrop, { backgroundColor: colors.veil }]}
+      >
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.line }]}>
           <View style={styles.rowBetween}>
             <Text style={[styles.title, { color: colors.ink }]}>Bolo aur Add Karo</Text>
@@ -208,7 +239,7 @@ export function VoiceCaptureModal({ visible, onClose, onConfirm }: VoiceCaptureM
             </Text>
           </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

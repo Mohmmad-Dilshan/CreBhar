@@ -63,42 +63,50 @@ export async function initializeNotifications(): Promise<void> {
   }
 
   if (Platform.OS === 'android') {
-    await setNotificationChannelAsync(CHANNEL_REMINDERS, {
-      name: 'Task Reminders',
-      importance: AndroidImportance.HIGH,
-      sound: 'default',
-      enableVibrate: true,
-      vibrationPattern: [0, 250, 150, 250],
-      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-    });
+    try {
+      await setNotificationChannelAsync(CHANNEL_REMINDERS, {
+        name: 'Task Reminders',
+        importance: AndroidImportance.HIGH,
+        sound: 'default',
+        enableVibrate: true,
+        vibrationPattern: [0, 250, 150, 250],
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+      });
 
-    await setNotificationChannelAsync(CHANNEL_ALARMS, {
-      name: 'Task Alarms (Exact)',
-      importance: AndroidImportance.MAX,
-      sound: 'default',
-      bypassDnd: true,
-      enableVibrate: true,
-      vibrationPattern: [0, 500, 250, 500, 250, 700],
-      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-      audioAttributes: {
-        usage: AndroidAudioUsage.ALARM,
-        contentType: AndroidAudioContentType.SONIFICATION,
-      },
-    });
+      await setNotificationChannelAsync(CHANNEL_ALARMS, {
+        name: 'Task Alarms (Exact)',
+        importance: AndroidImportance.MAX,
+        sound: 'default',
+        bypassDnd: true,
+        enableVibrate: true,
+        vibrationPattern: [0, 500, 250, 500, 250, 700],
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+        audioAttributes: {
+          usage: AndroidAudioUsage.ALARM,
+          contentType: AndroidAudioContentType.SONIFICATION,
+        },
+      });
+    } catch {
+      // Ignore OEM notification channel setup errors
+    }
   }
 
-  await setNotificationCategoryAsync(CATEGORY_TASK_ALARM, [
-    {
-      identifier: ACTION_SNOOZE_10,
-      buttonTitle: '10 min baad',
-      options: { opensAppToForeground: true },
-    },
-    {
-      identifier: ACTION_MARK_DONE,
-      buttonTitle: 'Done mark karo',
-      options: { opensAppToForeground: true },
-    },
-  ]);
+  try {
+    await setNotificationCategoryAsync(CATEGORY_TASK_ALARM, [
+      {
+        identifier: ACTION_SNOOZE_10,
+        buttonTitle: '10 min baad',
+        options: { opensAppToForeground: true },
+      },
+      {
+        identifier: ACTION_MARK_DONE,
+        buttonTitle: 'Done mark karo',
+        options: { opensAppToForeground: true },
+      },
+    ]);
+  } catch {
+    // Ignore notification category errors on restricted devices
+  }
 }
 
 export async function getNotificationPermissionInfo(): Promise<NotificationPermissionInfo> {
@@ -178,15 +186,19 @@ async function scheduleDateNotification(params: {
     });
   } catch {
     // Fallback to bestEffort if device restricts SCHEDULE_EXACT_ALARM
-    return await scheduleNotificationAsync({
-      content,
-      trigger: {
-        type: SchedulableTriggerInputTypes.DATE,
-        date: triggerDate,
-        channelId: CHANNEL_ALARMS,
-        delivery: 'bestEffort',
-      },
-    });
+    try {
+      return await scheduleNotificationAsync({
+        content,
+        trigger: {
+          type: SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
+          channelId: CHANNEL_ALARMS,
+          delivery: 'bestEffort',
+        },
+      });
+    } catch {
+      return null;
+    }
   }
 }
 

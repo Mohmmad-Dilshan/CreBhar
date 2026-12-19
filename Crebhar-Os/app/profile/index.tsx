@@ -52,20 +52,24 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
   const [pendingDeleteFieldId, setPendingDeleteFieldId] = useState<number | null>(null);
 
   const handlePickPhoto = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setStatusMsg('Photo permission allow karo');
-      return;
-    }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!res.canceled && res.assets[0]?.uri) {
-      const ok = await updatePhoto(res.assets[0].uri);
-      setStatusMsg(ok ? 'Photo private storage me save ho gayi' : 'Photo save fail');
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setStatusMsg('Allow photo library permission in Settings.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!res.canceled && res.assets[0]?.uri) {
+        const ok = await updatePhoto(res.assets[0].uri);
+        setStatusMsg(ok ? 'Photo saved privately.' : 'Could not save photo.');
+      }
+    } catch {
+      setStatusMsg('Could not open gallery right now.');
     }
   };
 
@@ -118,10 +122,14 @@ function ProfileFormInner({ initialProfile, fields }: ProfileFormProps) {
       fields
     );
     if (!snippet) {
-      setStatusMsg('Share karne ke liye pehle naam/phone bharo');
+      setStatusMsg('Add your name or phone before sharing.');
       return;
     }
-    await Share.share({ message: snippet });
+    try {
+      await Share.share({ message: snippet });
+    } catch {
+      setStatusMsg('Could not open share sheet.');
+    }
   };
 
   const handleProfileCardPdf = async () => {

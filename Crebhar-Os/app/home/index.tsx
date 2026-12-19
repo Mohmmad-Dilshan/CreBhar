@@ -170,6 +170,8 @@ export default function HomeScreen() {
             onChangeText={setMetaInput}
             placeholder={kind === 'grocery' ? 'Qty (2kg)' : 'Cadence / Brand'}
             placeholderTextColor={colors.mute}
+            returnKeyType="done"
+            onSubmitEditing={() => void handleAdd()}
             style={[
               styles.input,
               { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },

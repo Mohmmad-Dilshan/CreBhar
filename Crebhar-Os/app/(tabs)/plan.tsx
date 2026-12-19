@@ -244,8 +244,11 @@ export default function PlanScreen() {
 
   const handleQuickAddTaskForDay = async () => {
     const clean = quickDayTaskTitle.trim();
-    if (!clean) return;
-    await addTask({
+    if (!clean) {
+      setBanner({ tone: 'error', text: 'Enter a task title first.' });
+      return;
+    }
+    const created = await addTask({
       title: clean,
       dayChoice: 'custom',
       customDateKey: selectedDateKey,
@@ -255,7 +258,15 @@ export default function PlanScreen() {
       workspaceId: activeWriteWorkspaceId,
       module: 'planner',
     });
-    setQuickDayTaskTitle('');
+    if (created) {
+      setQuickDayTaskTitle('');
+      setBanner({ tone: 'success', text: `Task added for ${selectedDateKey}.` });
+    } else {
+      setBanner({
+        tone: 'error',
+        text: useTasksStore.getState().error ?? 'Could not add task for this date.',
+      });
+    }
   };
 
   return (
@@ -324,7 +335,7 @@ export default function PlanScreen() {
                     {t('plan_important_days')}
                   </Text>
                 </View>
-                <Pressable onPress={handleOpenImportantModal}>
+                <Pressable onPress={handleOpenImportantModal} hitSlop={10}>
                   <Text style={[styles.linkText, { color: colors.accent }]}>
                     + {t('common_add')}
                   </Text>
@@ -521,6 +532,8 @@ export default function PlanScreen() {
                 onChangeText={setQuickDayTaskTitle}
                 placeholder={`Quick task for ${selectedDateKey}...`}
                 placeholderTextColor={colors.mute}
+                returnKeyType="done"
+                onSubmitEditing={() => void handleQuickAddTaskForDay()}
                 style={[
                   styles.inputInline,
                   { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
@@ -558,7 +571,7 @@ export default function PlanScreen() {
               <Text style={[styles.bodyStrong, { color: colors.ink }]}>
                 {formatMonthHeading(activeMonth)} · Top 3 Focus
               </Text>
-              <Pressable onPress={handleOpenReviewModal}>
+              <Pressable onPress={handleOpenReviewModal} hitSlop={10}>
                 <Text style={[styles.linkText, { color: colors.accent }]}>{t('common_edit')}</Text>
               </Pressable>
             </View>

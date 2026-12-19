@@ -174,7 +174,10 @@ export default function TravelScreen() {
           title="Plan your next trip"
           description="Manage packing checklists, itineraries, Vault ticket PDFs, and trip expenses in one place."
           ctaLabel="New Trip"
-          onCtaPress={() => setCreateOpen(true)}
+          onCtaPress={() => {
+            setCreateError(null);
+            setCreateOpen(true);
+          }}
         />
       ) : (
         <View style={styles.stack}>
@@ -316,6 +319,8 @@ export default function TravelScreen() {
                     }
                     placeholder={`Add ${addKind} item...`}
                     placeholderTextColor={colors.mute}
+                    returnKeyType="done"
+                    onSubmitEditing={() => void handleAddTripItem(trip.id)}
                     style={[
                       styles.inputInline,
                       { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },

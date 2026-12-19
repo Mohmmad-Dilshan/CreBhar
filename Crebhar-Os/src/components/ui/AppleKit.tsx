@@ -306,7 +306,13 @@ export function FormSheet({
   const resolvedCancel = cancelLabel ?? t('common_cancel');
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <View style={[styles.sheetBackdrop, { backgroundColor: colors.veil }]}>
         <Pressable style={styles.flexOne} onPress={onClose} />
         <KeyboardAvoidingView
@@ -403,7 +409,13 @@ export function ConfirmSheet({
   const resolvedCancel = cancelLabel ?? t('common_cancel');
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="slide"
+      onRequestClose={onCancel}
+    >
       <View style={[styles.sheetBackdrop, { backgroundColor: colors.veil }]}>
         <Pressable style={styles.flexOne} onPress={onCancel} />
         <View
@@ -617,7 +629,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   sheetSideBtn: {
-    minWidth: 64,
+    minWidth: 68,
+    minHeight: 44,
     justifyContent: 'center',
   },
   sheetRight: {
@@ -641,7 +654,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   sheetScroll: {
-    maxHeight: 480,
+    flexShrink: 1,
   },
   sheetContent: {
     gap: spacing.sm,

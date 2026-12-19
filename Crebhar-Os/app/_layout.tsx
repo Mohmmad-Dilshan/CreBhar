@@ -1,4 +1,3 @@
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -128,7 +127,7 @@ function RootNavigator() {
   }, [handleResponse]);
 
   return (
-    <BottomSheetModalProvider>
+    <>
       <StatusBar style={colors.statusBarStyle} />
       <Stack
         screenOptions={{
@@ -251,7 +250,7 @@ function RootNavigator() {
       <AlarmGuideModal />
       <ToastBanner />
       <SplashOverlay />
-    </BottomSheetModalProvider>
+    </>
   );
 }
 

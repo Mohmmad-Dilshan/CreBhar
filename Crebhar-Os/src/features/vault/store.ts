@@ -230,18 +230,28 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   deleteDocument: async (documentId) => {
-    await deleteDocumentRecord(documentId);
-    set((state) => ({
-      documents: state.documents.filter((d) => d.id !== documentId),
-      files: state.files.filter((f) => f.documentId !== documentId),
-    }));
+    set({ error: null });
+    try {
+      await deleteDocumentRecord(documentId);
+      set((state) => ({
+        documents: state.documents.filter((d) => d.id !== documentId),
+        files: state.files.filter((f) => f.documentId !== documentId),
+      }));
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Could not delete document.' });
+    }
   },
 
   addPageToDocument: async (documentId, page) => {
-    const existingPages = get().files.filter((f) => f.documentId === documentId);
-    const nextPageNo = existingPages.length + 1;
-    const saved = await appendPageToDocumentRecord(documentId, page, nextPageNo);
-    set((state) => ({ files: [...state.files, saved] }));
+    set({ error: null });
+    try {
+      const existingPages = get().files.filter((f) => f.documentId === documentId);
+      const nextPageNo = existingPages.length + 1;
+      const saved = await appendPageToDocumentRecord(documentId, page, nextPageNo);
+      set((state) => ({ files: [...state.files, saved] }));
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Could not attach page.' });
+    }
   },
 
   moveDocumentPage: async (documentId, fileId, direction) => {
@@ -271,16 +281,24 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         pageNoById.has(f.id) ? { ...f, pageNo: pageNoById.get(f.id) ?? f.pageNo } : f
       ),
     }));
-    await persistPageOrder(orderedIds);
+    try {
+      await persistPageOrder(orderedIds);
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Could not save page order.' });
+    }
   },
 
   removeDocumentPage: async (fileId) => {
     const target = get().files.find((f) => f.id === fileId);
     if (!target) return;
-    await deleteDocFileRecord(fileId, target.path);
-    set((state) => ({
-      files: state.files.filter((f) => f.id !== fileId),
-    }));
+    try {
+      await deleteDocFileRecord(fileId, target.path);
+      set((state) => ({
+        files: state.files.filter((f) => f.id !== fileId),
+      }));
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Could not remove page.' });
+    }
   },
 
   addEducationEntry: async (input) => {
@@ -299,10 +317,14 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   deleteEducationEntry: async (entryId) => {
-    await deleteEducationRecord(entryId);
-    set((state) => ({
-      education: state.education.filter((e) => e.id !== entryId),
-    }));
+    try {
+      await deleteEducationRecord(entryId);
+      set((state) => ({
+        education: state.education.filter((e) => e.id !== entryId),
+      }));
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Could not delete entry.' });
+    }
   },
 
   clearError: () => set({ error: null }),

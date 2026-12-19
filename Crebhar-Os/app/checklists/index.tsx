@@ -111,8 +111,15 @@ export default function ChecklistsScreen() {
   const handleAddItem = async (checklistId: number) => {
     const title = (newItemInputs[checklistId] ?? '').trim();
     if (!title) return;
-    await addItem(checklistId, title);
-    setNewItemInputs((prev) => ({ ...prev, [checklistId]: '' }));
+    try {
+      await addItem(checklistId, title);
+      setNewItemInputs((prev) => ({ ...prev, [checklistId]: '' }));
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not add checklist item.',
+      });
+    }
   };
 
   return (
@@ -262,6 +269,8 @@ export default function ChecklistsScreen() {
                     onChangeText={(txt) => setNewItemInputs((prev) => ({ ...prev, [cl.id]: txt }))}
                     placeholder="Add extra item..."
                     placeholderTextColor={colors.mute}
+                    returnKeyType="done"
+                    onSubmitEditing={() => void handleAddItem(cl.id)}
                     style={[
                       styles.inputInline,
                       { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },

@@ -1,9 +1,20 @@
 import { useRouter } from 'expo-router';
 import { Check, Mic, Send, Settings, Shield, Sparkles, Trash2 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ScreenContainer } from '@/components/ScreenContainer';
 import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
 import { useI18n } from '@/core/i18n';
@@ -52,6 +63,8 @@ export default function AgentScreen() {
   const { colors } = useTheme();
   const { t } = useI18n();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const messages = useAgentStore((s) => s.messages);
   const llmConfig = useAgentStore((s) => s.llmConfig);
@@ -324,146 +337,195 @@ export default function AgentScreen() {
     void performConfirmedAction(msgId, action);
   };
 
+  const tabBarClearance = 82 + Math.max(insets.bottom, spacing.sm);
+
   return (
-    <ScreenContainer withTabBar>
-      <AppHeader
-        showBack={false}
-        subtitle={llmConfig.enabled && hasApiKey ? t('agent_mode_llm') : t('agent_mode_offline')}
-        title={t('agent_title')}
-        rightSlot={
-          <>
-            <Pressable
-              onPress={() => setLlmModalOpen(true)}
-              style={[styles.iconPill, { backgroundColor: colors.card, borderColor: colors.line }]}
-            >
-              <Settings size={15} color={colors.accent} />
-              <Text style={[styles.captionStrong, { color: colors.ink }]}>
-                {llmConfig.enabled ? 'LLM' : 'Local'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setClearConfirmOpen(true)}
-              accessibilityLabel={t('agent_clear_title')}
-              style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
-            >
-              <Trash2 size={16} color={colors.mute} />
-            </Pressable>
-          </>
-        }
-      />
-
-      <InlineBanner
-        tone={banner?.tone}
-        message={banner?.text ?? null}
-        onDismiss={() => setBanner(null)}
-      />
-
-      <WorkspaceSwitcher />
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.quickBar}
-        contentContainerStyle={styles.quickContent}
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.safe, { backgroundColor: colors.bg }]}
+    >
+      <KeyboardAvoidingView
+        style={styles.flexOne}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {QUICK_PROMPTS.map((q) => (
-          <Pressable
-            key={q}
-            onPress={() => void handleSend(q)}
-            style={[styles.quickChip, { backgroundColor: colors.card, borderColor: colors.line }]}
-          >
-            <Text style={[styles.caption, { color: colors.ink }]}>{q}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
-      <View style={styles.chatList}>
-        {messages.length === 0 ? (
-          <EmptyState
-            icon={<Sparkles size={26} color={colors.accent} />}
-            title={t('agent_empty_title')}
-            description={t('agent_empty_body')}
-          />
-        ) : (
-          messages.map((m) => (
-            <View
-              key={m.id}
-              style={[
-                styles.msgBubble,
-                m.role === 'user' ? styles.userBubble : styles.botBubble,
-                {
-                  backgroundColor: m.role === 'user' ? colors.accent : colors.card,
-                  borderColor: colors.line,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.body, { color: m.role === 'user' ? colors.onAccent : colors.ink }]}
-              >
-                {m.text}
-              </Text>
-              {m.proposedAction ? (
-                <View
+        <View style={styles.topPad}>
+          <AppHeader
+            showBack={false}
+            subtitle={
+              llmConfig.enabled && hasApiKey ? t('agent_mode_llm') : t('agent_mode_offline')
+            }
+            title={t('agent_title')}
+            rightSlot={
+              <>
+                <Pressable
+                  onPress={() => setLlmModalOpen(true)}
+                  hitSlop={6}
                   style={[
-                    styles.confirmCard,
-                    { backgroundColor: colors.bg, borderColor: colors.line },
+                    styles.iconPill,
+                    { backgroundColor: colors.card, borderColor: colors.line },
                   ]}
                 >
-                  <Text style={[styles.captionStrong, { color: colors.accent }]}>
-                    {m.proposedAction.title}
+                  <Settings size={15} color={colors.accent} />
+                  <Text style={[styles.captionStrong, { color: colors.ink }]}>
+                    {llmConfig.enabled ? 'LLM' : 'Local'}
                   </Text>
-                  <Text style={[styles.caption, { color: colors.mute }]}>
-                    {m.proposedAction.summary}
-                  </Text>
-                  <Pressable
-                    disabled={m.proposedAction.confirmed}
-                    onPress={() => handleConfirmAction(m.id, m.proposedAction!)}
+                </Pressable>
+                <Pressable
+                  onPress={() => setClearConfirmOpen(true)}
+                  hitSlop={6}
+                  accessibilityLabel={t('agent_clear_title')}
+                  style={[
+                    styles.iconBtn,
+                    { backgroundColor: colors.card, borderColor: colors.line },
+                  ]}
+                >
+                  <Trash2 size={16} color={colors.mute} />
+                </Pressable>
+              </>
+            }
+          />
+
+          <InlineBanner
+            tone={banner?.tone}
+            message={banner?.text ?? null}
+            onDismiss={() => setBanner(null)}
+          />
+
+          <WorkspaceSwitcher />
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.quickBar}
+            contentContainerStyle={styles.quickContent}
+          >
+            {QUICK_PROMPTS.map((q) => (
+              <Pressable
+                key={q}
+                onPress={() => void handleSend(q)}
+                style={[
+                  styles.quickChip,
+                  { backgroundColor: colors.card, borderColor: colors.line },
+                ]}
+              >
+                <Text style={[styles.caption, { color: colors.ink }]}>{q}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flexOne}
+          contentContainerStyle={styles.chatScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        >
+          <View style={styles.chatList}>
+            {messages.length === 0 ? (
+              <EmptyState
+                icon={<Sparkles size={26} color={colors.accent} />}
+                title={t('agent_empty_title')}
+                description={t('agent_empty_body')}
+              />
+            ) : (
+              messages.map((m) => (
+                <View
+                  key={m.id}
+                  style={[
+                    styles.msgBubble,
+                    m.role === 'user' ? styles.userBubble : styles.botBubble,
+                    {
+                      backgroundColor: m.role === 'user' ? colors.accent : colors.card,
+                      borderColor: colors.line,
+                    },
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.confirmBtn,
-                      {
-                        backgroundColor: m.proposedAction.confirmed ? colors.ok : colors.accent,
-                      },
+                      styles.body,
+                      { color: m.role === 'user' ? colors.onAccent : colors.ink },
                     ]}
                   >
-                    <Check size={14} color={colors.onAccent} />
-                    <Text style={[styles.captionStrong, { color: colors.onAccent }]}>
-                      {m.proposedAction.confirmed ? t('agent_executed') : t('agent_confirm_run')}
-                    </Text>
-                  </Pressable>
+                    {m.text}
+                  </Text>
+                  {m.proposedAction ? (
+                    <View
+                      style={[
+                        styles.confirmCard,
+                        { backgroundColor: colors.bg, borderColor: colors.line },
+                      ]}
+                    >
+                      <Text style={[styles.captionStrong, { color: colors.accent }]}>
+                        {m.proposedAction.title}
+                      </Text>
+                      <Text style={[styles.caption, { color: colors.mute }]}>
+                        {m.proposedAction.summary}
+                      </Text>
+                      <Pressable
+                        disabled={m.proposedAction.confirmed}
+                        onPress={() => handleConfirmAction(m.id, m.proposedAction!)}
+                        style={[
+                          styles.confirmBtn,
+                          {
+                            backgroundColor: m.proposedAction.confirmed ? colors.ok : colors.accent,
+                          },
+                        ]}
+                      >
+                        <Check size={14} color={colors.onAccent} />
+                        <Text style={[styles.captionStrong, { color: colors.onAccent }]}>
+                          {m.proposedAction.confirmed
+                            ? t('agent_executed')
+                            : t('agent_confirm_run')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-          ))
-        )}
-      </View>
+              ))
+            )}
+          </View>
+        </ScrollView>
 
-      <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.line }]}>
-        <Pressable
-          onPress={() => setVoiceOpen(true)}
-          style={[styles.micCircle, { backgroundColor: colors.accentTint }]}
-          accessibilityLabel="Voice input"
-        >
-          <Mic size={18} color={colors.accent} />
-        </Pressable>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder={t('agent_input_placeholder')}
-          placeholderTextColor={colors.mute}
-          onSubmitEditing={() => void handleSend()}
-          style={[styles.composerInput, { color: colors.ink }]}
-        />
-        <Pressable
-          disabled={busy || !input.trim()}
-          onPress={() => void handleSend()}
-          style={[
-            styles.sendCircle,
-            { backgroundColor: input.trim() ? colors.accent : colors.line },
-          ]}
-        >
-          <Send size={16} color={colors.onAccent} />
-        </Pressable>
-      </View>
+        <View style={[styles.composerWrap, { paddingBottom: tabBarClearance }]}>
+          <View
+            style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.line }]}
+          >
+            <Pressable
+              onPress={() => setVoiceOpen(true)}
+              style={[styles.micCircle, { backgroundColor: colors.accentTint }]}
+              accessibilityLabel="Voice input"
+            >
+              <Mic size={18} color={colors.accent} />
+            </Pressable>
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              placeholder={t('agent_input_placeholder')}
+              placeholderTextColor={colors.mute}
+              returnKeyType="send"
+              onSubmitEditing={() => void handleSend()}
+              style={[styles.composerInput, { color: colors.ink }]}
+            />
+            <Pressable
+              disabled={busy || !input.trim()}
+              onPress={() => void handleSend()}
+              accessibilityLabel="Send message"
+              style={[
+                styles.sendCircle,
+                { backgroundColor: input.trim() ? colors.accent : colors.line },
+              ]}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color={colors.onAccent} />
+              ) : (
+                <Send size={16} color={colors.onAccent} />
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
 
       <VoiceCaptureModal
         visible={voiceOpen}
@@ -564,11 +626,27 @@ export default function AgentScreen() {
           if (item) void performConfirmedAction(item.msgId, item.action);
         }}
       />
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  flexOne: { flex: 1 },
+  topPad: {
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.screenPadding,
+  },
+  chatScrollContent: {
+    paddingHorizontal: spacing.screenPadding,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
+    flexGrow: 1,
+  },
+  composerWrap: {
+    paddingHorizontal: spacing.screenPadding,
+    paddingTop: spacing.xs,
+  },
   iconPill: {
     minHeight: 36,
     paddingHorizontal: spacing.md,
@@ -632,7 +710,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     padding: 6,
-    marginBottom: spacing.md,
   },
   micCircle: {
     width: 38,

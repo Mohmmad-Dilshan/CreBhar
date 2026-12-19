@@ -1,13 +1,7 @@
-import {
-  BottomSheetBackdrop,
-  BottomSheetModal,
-  BottomSheetTextInput,
-  BottomSheetView,
-  type BottomSheetBackdropProps,
-} from '@gorhom/bottom-sheet';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Bell,
+  Calendar,
   Clock,
   Minus,
   Plus,
@@ -15,12 +9,23 @@ import {
   Sparkles,
   StickyNote,
   Trash2,
-  X,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
 import {
   addDaysToDate,
@@ -47,13 +52,6 @@ import { useWorkspacesStore } from '@/features/workspaces';
 
 type RepeatKind = 'none' | 'daily' | 'weekly' | 'monthly';
 
-const DAY_OPTIONS: { id: Exclude<DayChipChoice, 'custom'>; label: string }[] = [
-  { id: 'today', label: 'Aaj' },
-  { id: 'tomorrow', label: 'Kal' },
-  { id: 'dayAfter', label: 'Parso' },
-  { id: 'none', label: 'Bina date' },
-];
-
 const TIME_PRESETS = ['07:00', '09:00', '12:30', '18:00', '21:00'] as const;
 
 const PRIORITY_OPTIONS: { id: TaskPriority; label: string }[] = [
@@ -63,10 +61,10 @@ const PRIORITY_OPTIONS: { id: TaskPriority; label: string }[] = [
 ];
 
 const REPEAT_OPTIONS: { id: RepeatKind; label: string }[] = [
-  { id: 'none', label: 'Nahi' },
-  { id: 'daily', label: 'Roz' },
-  { id: 'weekly', label: 'Hafte me' },
-  { id: 'monthly', label: 'Mahine me' },
+  { id: 'none', label: 'Off' },
+  { id: 'daily', label: 'Daily' },
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'monthly', label: 'Monthly' },
 ];
 
 const WEEKDAY_SHORT: { code: WeekdayCode; label: string }[] = [
@@ -143,6 +141,7 @@ interface TaskFormBodyProps {
 
 function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBodyProps) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const addTask = useTasksStore((s) => s.addTask);
   const updateTask = useTasksStore((s) => s.updateTask);
@@ -180,6 +179,9 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
   const [submitting, setSubmitting] = useState(false);
 
   const isEditing = editingTask !== null;
+
+  const plus3Key = useMemo(() => formatLocalDateKey(addDaysToDate(new Date(), 3)), []);
+  const plus7Key = useMemo(() => formatLocalDateKey(addDaysToDate(new Date(), 7)), []);
 
   const parsedPreview = useMemo(() => {
     if (isEditing || title.trim().length < 4) return null;
@@ -246,7 +248,7 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
     if (submitting) return;
     const cleaned = title.trim();
     if (!cleaned) {
-      setValidationMsg('Pehle task ka naam likho');
+      setValidationMsg('Please enter a task name first.');
       return;
     }
 
@@ -265,19 +267,22 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
       alarmOn: finalDayChoice === 'none' ? false : alarmOn,
     };
 
+    setValidationMsg(null);
     setSubmitting(true);
     const saved = editingTask ? await updateTask(editingTask.id, payload) : await addTask(payload);
     setSubmitting(false);
 
     if (saved) {
       void triggerLightHaptic();
+      Keyboard.dismiss();
       const hadAlarm = saved.alarmOn;
       onRequestDismiss();
       if (hadAlarm && !isEditing) {
         void useRemindersStore.getState().promptIfNeeded();
       }
     } else {
-      setValidationMsg('Task save nahi ho paya, dobara try karo');
+      const storeErr = useTasksStore.getState().error;
+      setValidationMsg(storeErr ?? 'Could not save task. Please try again.');
     }
   };
 
@@ -287,214 +292,312 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
     await deleteTask(editingTask.id);
     setSubmitting(false);
     void triggerLightHaptic();
+    Keyboard.dismiss();
     onRequestDismiss();
   };
 
   const getPriorityDotColor = (level: TaskPriority) =>
     level === 2 ? colors.bad : level === 1 ? colors.sun : colors.ok;
 
-  const customDateChipLabel = customDateKey ? formatDayHeading(customDateKey) : null;
+  const isCustomExtra =
+    dayChoice === 'custom' &&
+    customDateKey !== null &&
+    customDateKey !== plus3Key &&
+    customDateKey !== plus7Key;
 
   return (
-    <BottomSheetView
-      style={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.md }]}
+    <View
+      style={[
+        styles.sheetCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.line,
+          paddingBottom: Math.max(insets.bottom, spacing.md),
+        },
+      ]}
     >
+      <View style={[styles.handle, { backgroundColor: colors.line }]} />
+
       <View style={styles.topRow}>
-        <Text style={[styles.sheetTitle, { color: colors.ink }]}>
-          {isEditing ? 'Task edit karo' : 'Naya kaam'}
+        <Pressable
+          onPress={onRequestDismiss}
+          accessibilityRole="button"
+          hitSlop={10}
+          style={styles.headerSideBtn}
+        >
+          <Text style={[styles.cancelText, { color: colors.mute }]}>{t('common_cancel')}</Text>
+        </Pressable>
+
+        <Text style={[styles.sheetTitle, { color: colors.ink }]} numberOfLines={1}>
+          {isEditing ? 'Edit Task' : 'New Task'}
         </Text>
-        <View style={styles.topActions}>
+
+        <View style={[styles.headerSideBtn, styles.headerRight]}>
           {isEditing ? (
             <Pressable
               onPress={() => void handleDeleteEdit()}
               accessibilityRole="button"
-              accessibilityLabel="Task delete karo"
-              style={({ pressed }) => [
-                styles.iconActionBtn,
-                { backgroundColor: colors.bg, opacity: pressed ? 0.72 : 1 },
-              ]}
+              accessibilityLabel={t('common_delete')}
+              hitSlop={10}
+              style={[styles.iconActionBtn, { backgroundColor: colors.bg }]}
             >
               <Trash2 size={17} color={colors.bad} />
             </Pressable>
-          ) : null}
-          <Pressable
-            onPress={onRequestDismiss}
-            accessibilityRole="button"
-            accessibilityLabel="Band karo"
-            style={({ pressed }) => [
-              styles.iconActionBtn,
-              { backgroundColor: colors.bg, opacity: pressed ? 0.72 : 1 },
-            ]}
-          >
-            <X size={18} color={colors.ink} />
-          </Pressable>
+          ) : (
+            <Pressable
+              disabled={submitting}
+              onPress={() => void handleSave()}
+              accessibilityRole="button"
+              hitSlop={10}
+              style={styles.saveLinkBtn}
+            >
+              <Text
+                style={[
+                  styles.saveLinkText,
+                  { color: colors.accent, opacity: submitting ? 0.5 : 1 },
+                ]}
+              >
+                {t('common_save')}
+              </Text>
+            </Pressable>
+          )}
         </View>
       </View>
-
-      <View style={[styles.inputWrap, { backgroundColor: colors.bg }]}>
-        <BottomSheetTextInput
-          value={title}
-          onChangeText={(txt) => {
-            setTitle(txt);
-            if (validationMsg) setValidationMsg(null);
-          }}
-          placeholder="Kya karna hai? (e.g. Kal subah 9 baje bill)"
-          placeholderTextColor={colors.mute}
-          returnKeyType="done"
-          onSubmitEditing={() => void handleSave()}
-          style={[styles.input, { color: colors.ink }]}
-        />
-        <Pressable
-          onPress={() => {
-            void triggerSelectionHaptic();
-            setShowNotes((prev) => !prev);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Note toggle karo"
-          style={[
-            styles.noteToggleBtn,
-            { backgroundColor: showNotes ? colors.accentTint : colors.card },
-          ]}
-        >
-          <StickyNote size={17} color={showNotes ? colors.accent : colors.mute} />
-        </Pressable>
-      </View>
-
-      {parsedPreview ? (
-        <Pressable
-          onPress={applyParsedSuggestion}
-          style={[styles.smartPill, { backgroundColor: colors.accentTint }]}
-        >
-          <Sparkles size={14} color={colors.accent} />
-          <Text numberOfLines={1} style={[styles.smartText, { color: colors.accent }]}>
-            {parsedPreview.dateKey ? formatDayHeading(parsedPreview.dateKey) : 'Aaj'}
-            {parsedPreview.timeHHMM ? ` · ${formatTime12h(parsedPreview.timeHHMM)}` : ''}
-            {parsedPreview.repeatRule ? ` · ${parsedPreview.repeatRule}` : ''}
-            {' — Apply'}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {showNotes ? (
-        <View style={[styles.noteWrap, { backgroundColor: colors.bg }]}>
-          <BottomSheetTextInput
-            value={notes}
-            onChangeText={setNotes}
-            placeholder="Chhota note (optional)"
-            placeholderTextColor={colors.mute}
-            style={[styles.noteInput, { color: colors.ink }]}
-          />
-        </View>
-      ) : null}
 
       {validationMsg ? (
         <Text style={[styles.errorText, { color: colors.bad }]}>{validationMsg}</Text>
       ) : null}
 
-      <Text style={[styles.sectionLabel, { color: colors.mute }]}>Kab</Text>
-      <View style={styles.chipsRow}>
-        {DAY_OPTIONS.map((opt) => {
-          const active = dayChoice === opt.id;
-          return (
-            <Pressable
-              key={opt.id}
-              onPress={() => {
-                void triggerSelectionHaptic();
-                setDayChoice(opt.id);
-                setCustomDateKey(null);
-              }}
-              style={[styles.chip, { backgroundColor: active ? colors.accent : colors.bg }]}
-            >
-              <Text style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-        {customDateChipLabel ? (
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+        style={styles.scrollArea}
+      >
+        <View style={[styles.inputWrap, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+          <TextInput
+            value={title}
+            onChangeText={(txt) => {
+              setTitle(txt);
+              if (validationMsg) setValidationMsg(null);
+            }}
+            placeholder="What needs to be done? (e.g. Tomorrow 9am dentist)"
+            placeholderTextColor={colors.mute}
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSave()}
+            autoFocus={!isEditing}
+            style={[styles.input, { color: colors.ink }]}
+          />
           <Pressable
-            onPress={() => setDayChoice('custom')}
+            onPress={() => {
+              void triggerSelectionHaptic();
+              setShowNotes((prev) => !prev);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle note"
+            style={[
+              styles.noteToggleBtn,
+              { backgroundColor: showNotes ? colors.accentTint : colors.card },
+            ]}
+          >
+            <StickyNote size={17} color={showNotes ? colors.accent : colors.mute} />
+          </Pressable>
+        </View>
+
+        {parsedPreview ? (
+          <Pressable
+            onPress={applyParsedSuggestion}
+            style={[styles.smartPill, { backgroundColor: colors.accentTint }]}
+          >
+            <Sparkles size={14} color={colors.accent} />
+            <Text numberOfLines={1} style={[styles.smartText, { color: colors.accent }]}>
+              {parsedPreview.dateKey ? formatDayHeading(parsedPreview.dateKey) : t('today_title')}
+              {parsedPreview.timeHHMM ? ` · ${formatTime12h(parsedPreview.timeHHMM)}` : ''}
+              {parsedPreview.repeatRule ? ` · ${parsedPreview.repeatRule}` : ''}
+              {' — Apply'}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {showNotes ? (
+          <View style={[styles.noteWrap, { backgroundColor: colors.bg, borderColor: colors.line }]}>
+            <TextInput
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Short note (optional)"
+              placeholderTextColor={colors.mute}
+              multiline
+              style={[styles.noteInput, { color: colors.ink }]}
+            />
+          </View>
+        ) : null}
+
+        <View style={styles.sectionHeader}>
+          <Calendar size={13} color={colors.mute} />
+          <Text style={[styles.sectionLabel, { color: colors.mute }]}>WHEN</Text>
+        </View>
+        <View style={styles.chipsRow}>
+          {(
+            [
+              { id: 'today', label: t('today_title') },
+              { id: 'tomorrow', label: 'Tomorrow' },
+              { id: 'dayAfter', label: '+2 Days' },
+              { id: 'none', label: 'No Date' },
+            ] as const
+          ).map((opt) => {
+            const active = dayChoice === opt.id;
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => {
+                  void triggerSelectionHaptic();
+                  setDayChoice(opt.id);
+                  setCustomDateKey(null);
+                }}
+                style={[styles.chip, { backgroundColor: active ? colors.accent : colors.bg }]}
+              >
+                <Text style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={() => {
+              void triggerSelectionHaptic();
+              setDayChoice('custom');
+              setCustomDateKey(plus3Key);
+            }}
             style={[
               styles.chip,
-              { backgroundColor: dayChoice === 'custom' ? colors.accent : colors.bg },
+              {
+                backgroundColor:
+                  dayChoice === 'custom' && customDateKey === plus3Key ? colors.accent : colors.bg,
+              },
             ]}
           >
             <Text
               style={[
                 styles.chipText,
-                { color: dayChoice === 'custom' ? colors.onAccent : colors.ink },
+                {
+                  color:
+                    dayChoice === 'custom' && customDateKey === plus3Key
+                      ? colors.onAccent
+                      : colors.ink,
+                },
               ]}
             >
-              {customDateChipLabel}
+              +3 Days
             </Text>
           </Pressable>
-        ) : null}
-      </View>
-
-      {dayChoice !== 'none' ? (
-        <>
-          <View style={styles.timeHeaderRow}>
-            <Text style={[styles.sectionLabel, { color: colors.mute, marginTop: 0 }]}>Samay</Text>
-            <View style={[styles.stepperWrap, { backgroundColor: colors.bg }]}>
-              <Pressable
-                onPress={() => {
-                  void triggerSelectionHaptic();
-                  setTimeHHMM((prev) => adjustTimeHHMM(prev, -15));
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="15 minute peeche"
-                style={styles.stepperBtn}
-              >
-                <Minus size={15} color={colors.ink} />
-              </Pressable>
-              <View style={styles.stepperValueWrap}>
-                <Clock size={14} color={colors.accent} />
-                <Text style={[styles.stepperValue, { color: colors.ink }]}>
-                  {formatTime12h(timeHHMM)}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => {
-                  void triggerSelectionHaptic();
-                  setTimeHHMM((prev) => adjustTimeHHMM(prev, 15));
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="15 minute aage"
-                style={styles.stepperBtn}
-              >
-                <Plus size={15} color={colors.ink} />
-              </Pressable>
-            </View>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.presetsRow}
+          <Pressable
+            onPress={() => {
+              void triggerSelectionHaptic();
+              setDayChoice('custom');
+              setCustomDateKey(plus7Key);
+            }}
+            style={[
+              styles.chip,
+              {
+                backgroundColor:
+                  dayChoice === 'custom' && customDateKey === plus7Key ? colors.accent : colors.bg,
+              },
+            ]}
           >
-            {TIME_PRESETS.map((preset) => {
-              const active = preset === timeHHMM;
-              return (
+            <Text
+              style={[
+                styles.chipText,
+                {
+                  color:
+                    dayChoice === 'custom' && customDateKey === plus7Key
+                      ? colors.onAccent
+                      : colors.ink,
+                },
+              ]}
+            >
+              Next Week
+            </Text>
+          </Pressable>
+          {isCustomExtra && customDateKey ? (
+            <Pressable
+              onPress={() => setDayChoice('custom')}
+              style={[styles.chip, { backgroundColor: colors.accent }]}
+            >
+              <Text style={[styles.chipText, { color: colors.onAccent }]}>
+                {formatDayHeading(customDateKey)}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {dayChoice !== 'none' ? (
+          <>
+            <View style={styles.timeHeaderRow}>
+              <Text style={[styles.sectionLabel, { color: colors.mute }]}>TIME</Text>
+              <View style={[styles.stepperWrap, { backgroundColor: colors.bg }]}>
                 <Pressable
-                  key={preset}
                   onPress={() => {
                     void triggerSelectionHaptic();
-                    setTimeHHMM(preset);
+                    setTimeHHMM((prev) => adjustTimeHHMM(prev, -15));
                   }}
-                  style={[styles.chip, { backgroundColor: active ? colors.accentTint : colors.bg }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="15 minutes earlier"
+                  style={styles.stepperBtn}
                 >
-                  <Text style={[styles.chipText, { color: active ? colors.accent : colors.ink }]}>
-                    {formatTime12h(preset)}
-                  </Text>
+                  <Minus size={15} color={colors.ink} />
                 </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      ) : null}
+                <View style={styles.stepperValueWrap}>
+                  <Clock size={14} color={colors.accent} />
+                  <Text style={[styles.stepperValue, { color: colors.ink }]}>
+                    {formatTime12h(timeHHMM)}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    void triggerSelectionHaptic();
+                    setTimeHHMM((prev) => adjustTimeHHMM(prev, 15));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="15 minutes later"
+                  style={styles.stepperBtn}
+                >
+                  <Plus size={15} color={colors.ink} />
+                </Pressable>
+              </View>
+            </View>
 
-      <View style={styles.splitSection}>
-        <Text style={[styles.sectionLabel, { color: colors.mute }]}>Repeat</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.presetsRow}
+            >
+              {TIME_PRESETS.map((preset) => {
+                const active = preset === timeHHMM;
+                return (
+                  <Pressable
+                    key={preset}
+                    onPress={() => {
+                      void triggerSelectionHaptic();
+                      setTimeHHMM(preset);
+                    }}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: active ? colors.accentTint : colors.bg },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: active ? colors.accent : colors.ink }]}>
+                      {formatTime12h(preset)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
+
+        <Text style={[styles.sectionLabel, { color: colors.mute, marginTop: spacing.md }]}>
+          REPEAT
+        </Text>
         <View style={styles.chipsRow}>
           {REPEAT_OPTIONS.map((opt) => {
             const active = repeatKind === opt.id;
@@ -507,7 +610,7 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
                 }}
                 style={[
                   styles.chip,
-                  styles.priorityChip,
+                  styles.iconChip,
                   { backgroundColor: active ? colors.accent : colors.bg },
                 ]}
               >
@@ -545,234 +648,269 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
             })}
           </View>
         ) : null}
-      </View>
 
-      <Text style={[styles.sectionLabel, { color: colors.mute }]}>Priority</Text>
-      <View style={styles.chipsRow}>
-        {PRIORITY_OPTIONS.map((opt) => {
-          const active = priority === opt.id;
-          return (
-            <Pressable
-              key={opt.id}
-              onPress={() => {
-                void triggerSelectionHaptic();
-                setPriority(opt.id);
-              }}
-              style={[
-                styles.chip,
-                styles.priorityChip,
-                { backgroundColor: active ? colors.accent : colors.bg },
-              ]}
+        <Text style={[styles.sectionLabel, { color: colors.mute, marginTop: spacing.md }]}>
+          PRIORITY
+        </Text>
+        <View style={styles.chipsRow}>
+          {PRIORITY_OPTIONS.map((opt) => {
+            const active = priority === opt.id;
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => {
+                  void triggerSelectionHaptic();
+                  setPriority(opt.id);
+                }}
+                style={[
+                  styles.chip,
+                  styles.iconChip,
+                  { backgroundColor: active ? colors.accent : colors.bg },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: active ? colors.onAccent : getPriorityDotColor(opt.id) },
+                  ]}
+                />
+                <Text style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {nonArchivedWorkspaces.length > 0 ? (
+          <>
+            <Text style={[styles.sectionLabel, { color: colors.mute, marginTop: spacing.md }]}>
+              WORKSPACE
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.presetsRow}
             >
+              {nonArchivedWorkspaces.map((ws) => {
+                const active = workspaceId === ws.id;
+                return (
+                  <Pressable
+                    key={ws.id}
+                    onPress={() => {
+                      void triggerSelectionHaptic();
+                      setWorkspaceId(ws.id);
+                    }}
+                    style={[
+                      styles.chip,
+                      styles.iconChip,
+                      { backgroundColor: active ? colors.accent : colors.bg },
+                    ]}
+                  >
+                    <View
+                      style={[styles.dot, { backgroundColor: active ? colors.onAccent : ws.color }]}
+                    />
+                    <Text
+                      style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}
+                    >
+                      {ws.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
+
+        {dayChoice !== 'none' ? (
+          <Pressable
+            onPress={() => {
+              void triggerSelectionHaptic();
+              setAlarmOn((prev) => !prev);
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: alarmOn }}
+            style={styles.switchRow}
+          >
+            <View style={styles.switchLabelWrap}>
+              <Bell size={18} color={alarmOn ? colors.accent : colors.mute} />
+              <View style={styles.flexOne}>
+                <Text style={[styles.switchTitle, { color: colors.ink }]}>Alarm / Reminder</Text>
+                <Text style={[styles.switchSub, { color: colors.mute }]}>
+                  Exact alert with 10 min snooze
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.track, { backgroundColor: alarmOn ? colors.ok : colors.line }]}>
               <View
                 style={[
-                  styles.dot,
-                  { backgroundColor: active ? colors.onAccent : getPriorityDotColor(opt.id) },
+                  styles.thumb,
+                  {
+                    backgroundColor: colors.onAccent,
+                    transform: [{ translateX: alarmOn ? 20 : 0 }],
+                  },
                 ]}
               />
-              <Text style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {nonArchivedWorkspaces.length > 0 ? (
-        <>
-          <Text style={[styles.sectionLabel, { color: colors.mute }]}>Workspace</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.presetsRow}
-          >
-            {nonArchivedWorkspaces.map((ws) => {
-              const active = workspaceId === ws.id;
-              return (
-                <Pressable
-                  key={ws.id}
-                  onPress={() => {
-                    void triggerSelectionHaptic();
-                    setWorkspaceId(ws.id);
-                  }}
-                  style={[
-                    styles.chip,
-                    styles.priorityChip,
-                    { backgroundColor: active ? colors.accent : colors.bg },
-                  ]}
-                >
-                  <View
-                    style={[styles.dot, { backgroundColor: active ? colors.onAccent : ws.color }]}
-                  />
-                  <Text style={[styles.chipText, { color: active ? colors.onAccent : colors.ink }]}>
-                    {ws.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      ) : null}
-
-      {dayChoice !== 'none' ? (
-        <Pressable
-          onPress={() => {
-            void triggerSelectionHaptic();
-            setAlarmOn((prev) => !prev);
-          }}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: alarmOn }}
-          style={styles.switchRow}
-        >
-          <View style={styles.switchLabelWrap}>
-            <Bell size={18} color={alarmOn ? colors.accent : colors.mute} />
-            <View>
-              <Text style={[styles.switchTitle, { color: colors.ink }]}>Alarm / Reminder</Text>
-              <Text style={[styles.switchSub, { color: colors.mute }]}>
-                Exact alarm bajega + 10 min snooze
-              </Text>
             </View>
-          </View>
+          </Pressable>
+        ) : null}
+      </ScrollView>
 
-          <View style={[styles.track, { backgroundColor: alarmOn ? colors.ok : colors.line }]}>
-            <View
-              style={[
-                styles.thumb,
-                {
-                  backgroundColor: colors.onAccent,
-                  transform: [{ translateX: alarmOn ? 20 : 0 }],
-                },
-              ]}
-            />
-          </View>
-        </Pressable>
-      ) : null}
-
-      <Pressable
-        disabled={submitting}
-        onPress={() => void handleSave()}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.saveBtnWrap,
-          { opacity: submitting ? 0.65 : pressed ? 0.9 : 1 },
-        ]}
-      >
-        <LinearGradient
-          colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.saveBtn}
+      {/* Pinned primary action so Save is always one tap away even with keyboard open */}
+      <View style={[styles.footerWrap, { borderTopColor: colors.line }]}>
+        <Pressable
+          disabled={submitting}
+          onPress={() => void handleSave()}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.saveBtnWrap,
+            { opacity: submitting ? 0.65 : pressed ? 0.9 : 1 },
+          ]}
         >
-          <Text style={[styles.saveBtnText, { color: colors.onAccent }]}>
-            {submitting ? 'Save ho raha hai...' : isEditing ? 'Changes save karo' : 'Add task'}
-          </Text>
-        </LinearGradient>
-      </Pressable>
-    </BottomSheetView>
+          <LinearGradient
+            colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.saveBtn}
+          >
+            <Text style={[styles.saveBtnText, { color: colors.onAccent }]}>
+              {submitting ? 'Saving...' : isEditing ? 'Save Changes' : t('today_add_first')}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 export function AddTaskSheet() {
   const { colors } = useTheme();
-  const sheetRef = useRef<BottomSheetModal>(null);
-
   const addSheetOpen = useTasksStore((s) => s.addSheetOpen);
   const addSheetDefaultDay = useTasksStore((s) => s.addSheetDefaultDay);
   const editingTask = useTasksStore((s) => s.editingTask);
   const sheetSession = useTasksStore((s) => s.sheetSession);
   const closeAddSheet = useTasksStore((s) => s.closeAddSheet);
 
-  useEffect(() => {
-    if (addSheetOpen) {
-      sheetRef.current?.present();
-    } else {
-      sheetRef.current?.dismiss();
-    }
-  }, [addSheetOpen]);
-
-  const handleDismiss = useCallback(() => {
+  const handleClose = () => {
     Keyboard.dismiss();
     closeAddSheet();
-  }, [closeAddSheet]);
-
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        opacity={0.45}
-        pressBehavior="close"
-      />
-    ),
-    []
-  );
+  };
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      enableDynamicSizing
-      enablePanDownToClose
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
-      onDismiss={handleDismiss}
-      backdropComponent={renderBackdrop}
-      backgroundStyle={[styles.sheetBg, { backgroundColor: colors.card }]}
-      handleIndicatorStyle={[styles.handle, { backgroundColor: colors.line }]}
+    <Modal
+      visible={addSheetOpen}
+      transparent
+      statusBarTranslucent
+      animationType="slide"
+      onRequestClose={handleClose}
     >
-      <TaskFormBody
-        key={sheetSession}
-        editingTask={editingTask}
-        defaultDay={addSheetDefaultDay}
-        onRequestDismiss={() => sheetRef.current?.dismiss()}
-      />
-    </BottomSheetModal>
+      <View style={[styles.backdrop, { backgroundColor: colors.veil }]}>
+        <Pressable style={styles.dismissArea} onPress={handleClose} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.kav}
+        >
+          <TaskFormBody
+            key={sheetSession}
+            editingTask={editingTask}
+            defaultDay={addSheetDefaultDay}
+            onRequestDismiss={handleClose}
+          />
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetBg: {
+  flexOne: { flex: 1 },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  dismissArea: {
+    flex: 1,
+  },
+  kav: {
+    width: '100%',
+    maxHeight: '90%',
+  },
+  sheetCard: {
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 10,
+    maxHeight: '100%',
   },
   handle: {
-    width: 42,
+    alignSelf: 'center',
+    width: 40,
     height: 5,
-  },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xs,
+    borderRadius: 99,
+    marginBottom: 8,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    minHeight: 44,
+    marginBottom: spacing.xs,
   },
-  topActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  headerSideBtn: {
+    minWidth: 72,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  headerRight: {
+    alignItems: 'flex-end',
+  },
+  cancelText: {
+    ...typography.body,
+  },
+  saveLinkBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  saveLinkText: {
+    ...typography.bodyStrong,
   },
   sheetTitle: {
-    ...typography.title2,
+    ...typography.bodyStrong,
+    flex: 1,
+    textAlign: 'center',
   },
   iconActionBtn: {
-    width: spacing.minTouchTarget,
-    height: spacing.minTouchTarget,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  errorText: {
+    ...typography.caption,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: spacing.xs,
+  },
+  scrollArea: {
+    flexShrink: 1,
+  },
+  scrollContent: {
+    paddingBottom: spacing.md,
+  },
   inputWrap: {
     borderRadius: radius.row,
-    paddingLeft: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingLeft: spacing.md,
     paddingRight: spacing.xs + 2,
     paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   input: {
     flex: 1,
@@ -802,91 +940,75 @@ const styles = StyleSheet.create({
   },
   noteWrap: {
     marginTop: spacing.sm,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.lg,
+    borderRadius: radius.row,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
   noteInput: {
-    minHeight: spacing.minTouchTarget - 4,
-    ...typography.caption,
-    fontSize: 14,
+    minHeight: 54,
+    ...typography.body,
+    fontSize: 15,
+    textAlignVertical: 'top',
   },
-  errorText: {
-    ...typography.caption,
-    fontWeight: '600',
-    marginTop: spacing.sm,
-    marginLeft: spacing.xs,
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
   },
   sectionLabel: {
-    ...typography.caption,
-    fontWeight: '600',
-    marginTop: spacing.md + 2,
-    marginBottom: spacing.sm,
-    marginLeft: 2,
-  },
-  splitSection: {
-    marginTop: 2,
+    ...typography.section,
+    fontSize: 12,
   },
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
+    marginTop: 4,
+  },
+  presetsRow: {
+    gap: spacing.xs + 2,
+    paddingVertical: 4,
+    marginTop: 4,
   },
   chip: {
-    minHeight: spacing.minTouchTarget - 6,
-    paddingHorizontal: spacing.md + 2,
+    minHeight: 38,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  priorityChip: {
+  iconChip: {
     flexDirection: 'row',
-    gap: spacing.xs + 2,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.pill,
+    gap: 5,
   },
   chipText: {
     ...typography.caption,
     fontWeight: '600',
-    fontSize: 13,
   },
-  weekdayRow: {
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
-    justifyContent: 'space-between',
-  },
-  weekdayPill: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekdayText: {
-    fontSize: 12,
-    fontWeight: '700',
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 99,
   },
   timeHeaderRow: {
-    marginTop: spacing.md + 2,
-    marginBottom: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: spacing.md,
   },
   stepperWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: radius.pill,
-    padding: 3,
+    padding: 4,
     gap: spacing.xs,
   },
   stepperBtn: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -894,30 +1016,42 @@ const styles = StyleSheet.create({
   stepperValueWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    gap: 5,
+    paddingHorizontal: spacing.xs,
   },
   stepperValue: {
-    ...typography.caption,
-    fontWeight: '700',
+    ...typography.bodyStrong,
     fontSize: 14,
   },
-  presetsRow: {
-    gap: spacing.sm,
-    paddingRight: spacing.md,
+  weekdayRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  weekdayPill: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekdayText: {
+    ...typography.caption,
+    fontWeight: '700',
   },
   switchRow: {
-    marginTop: spacing.md + 2,
-    minHeight: spacing.minTouchTarget,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: spacing.lg,
+    paddingVertical: spacing.xs,
     gap: spacing.md,
   },
   switchLabelWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     flex: 1,
   },
   switchTitle: {
@@ -937,10 +1071,12 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: radius.pill,
-    elevation: 2,
+  },
+  footerWrap: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
   },
   saveBtnWrap: {
-    marginTop: spacing.lg,
     borderRadius: radius.row,
     overflow: 'hidden',
   },
@@ -951,6 +1087,5 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     ...typography.bodyStrong,
-    fontSize: 17,
   },
 });

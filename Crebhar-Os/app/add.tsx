@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { useTasksStore } from '@/features/tasks';
 
 /**
- * Route fallback when /add is opened via deep link; delegates to the native BottomSheetModal.
+ * Route fallback when /add is opened via deep link; delegates to AddTaskSheet modal.
  */
 export default function AddRouteRedirect() {
   const router = useRouter();

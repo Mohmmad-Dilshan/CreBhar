@@ -241,6 +241,8 @@ export default function StudyScreen() {
                 onChangeText={setSubName}
                 placeholder="Subject (e.g. DSA, OS, Taxation)"
                 placeholderTextColor={colors.mute}
+                returnKeyType="done"
+                onSubmitEditing={() => void handleAddSubject()}
                 style={[
                   styles.input,
                   { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },

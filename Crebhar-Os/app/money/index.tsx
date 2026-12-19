@@ -98,6 +98,7 @@ export default function MoneyScreen() {
   const [tab, setTab] = useState<MoneyTab>('overview');
   const [month, setMonth] = useState(formatCurrentMonthYYYYMM());
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Modals
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -256,6 +257,8 @@ export default function MoneyScreen() {
   );
 
   const handleOpenAddTx = () => {
+    setFormError(null);
+    clearError();
     setEditingTxId(null);
     setTxWsId(selectedWorkspaceId ?? activeWorkspaces[0]?.id ?? null);
     setTxAccId(activeAccounts[0]?.id ?? null);
@@ -268,6 +271,8 @@ export default function MoneyScreen() {
   };
 
   const handleSaveTx = async () => {
+    setFormError(null);
+    clearError();
     try {
       const amountPaise = rupeesInputToPaise(txAmount);
       if (editingTxId !== null) {
@@ -282,12 +287,24 @@ export default function MoneyScreen() {
           setEditingTxId(null);
           setTxModalOpen(false);
           setStatusMsg('Transaction updated');
+        } else {
+          setFormError(useMoneyStore.getState().error ?? 'Could not update entry.');
         }
         return;
       }
-      if (!effectiveTxWsId) return;
+      if (!effectiveTxWsId) {
+        setFormError('Create a workspace first.');
+        return;
+      }
       const accId = txAccId ?? activeAccounts[0]?.id;
-      if (!accId) return;
+      if (!accId) {
+        setFormError('Add an account first under Overview.');
+        return;
+      }
+      if (txKind === 'transfer' && (!txTransferAccId || txTransferAccId === accId)) {
+        setFormError('Pick a different destination account for transfer.');
+        return;
+      }
       const created = await addTransaction({
         workspaceId: effectiveTxWsId,
         accountId: accId,
@@ -303,31 +320,40 @@ export default function MoneyScreen() {
         void triggerLightHaptic();
         setTxModalOpen(false);
         setStatusMsg('Transaction saved');
+      } else {
+        setFormError(useMoneyStore.getState().error ?? 'Could not save entry.');
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Check amount');
+      setFormError(err instanceof Error ? err.message : 'Enter a valid amount (e.g. 250).');
     }
   };
 
   const handleExportCsv = async () => {
-    const csv = buildTransactionsCsv({
-      transactions: monthTransactions,
-      workspaceNameById,
-      accountNameById,
-      categoryNameById,
-    });
-    if (Platform.OS === 'web') return;
-    const file = new File(Paths.cache, `crebhar-money-${month}.csv`);
-    if (file.exists) file.delete();
-    file.create({ intermediates: true, overwrite: true });
-    file.write(csv);
-    await shareLocalFile(file.uri, 'text/csv', `Money CSV (${month})`);
-    setStatusMsg('Money CSV export ready');
+    try {
+      const csv = buildTransactionsCsv({
+        transactions: monthTransactions,
+        workspaceNameById,
+        accountNameById,
+        categoryNameById,
+      });
+      if (Platform.OS === 'web') return;
+      const file = new File(Paths.cache, `crebhar-money-${month}.csv`);
+      if (file.exists) file.delete();
+      file.create({ intermediates: true, overwrite: true });
+      file.write(csv);
+      await shareLocalFile(file.uri, 'text/csv', `Money CSV (${month})`);
+      setStatusMsg('Money CSV export ready');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'CSV export failed.');
+    }
   };
 
   const handleCreateAccount = async () => {
+    setFormError(null);
+    clearError();
     try {
-      const openingPaise = accOpening.trim() === '0' ? 0 : rupeesInputToPaise(accOpening);
+      const openingPaise =
+        !accOpening.trim() || accOpening.trim() === '0' ? 0 : rupeesInputToPaise(accOpening);
       const created = await addAccount({
         name: accName,
         type: accType,
@@ -339,13 +365,17 @@ export default function MoneyScreen() {
         setAccName('');
         setAccOpening('0');
         setAccModalOpen(false);
+        setStatusMsg('Account added');
+      } else {
+        setFormError(useMoneyStore.getState().error ?? 'Could not add account.');
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Account details check karo');
+      setFormError(err instanceof Error ? err.message : 'Check account name and opening balance.');
     }
   };
 
   const handleCreateWorkspace = async () => {
+    setFormError(null);
     const created = await addWorkspace({
       name: wsName,
       kind: wsKind,
@@ -356,14 +386,24 @@ export default function MoneyScreen() {
       setWsName('');
       setWsParentId(null);
       setWsModalOpen(false);
+      setStatusMsg('Workspace created');
+    } else {
+      setFormError(useWorkspacesStore.getState().error ?? 'Could not create workspace.');
     }
   };
 
   const handleSaveBudget = async () => {
+    setFormError(null);
+    clearError();
     const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
     const catId =
-      budCatId ?? categories.find((c) => c.workspaceId === wsId && c.kind === 'expense')?.id;
-    if (!wsId || !catId) return;
+      budCatId ??
+      categories.find((c) => c.workspaceId === wsId && c.kind === 'expense')?.id ??
+      categories.find((c) => c.kind === 'expense')?.id;
+    if (!wsId || !catId) {
+      setFormError('No expense category found. Create a workspace first.');
+      return;
+    }
     try {
       const limitPaise = rupeesInputToPaise(budLimit);
       const saved = await saveBudget({ workspaceId: wsId, categoryId: catId, month, limitPaise });
@@ -371,13 +411,18 @@ export default function MoneyScreen() {
         void triggerLightHaptic();
         setBudLimit('');
         setBudgetModalOpen(false);
+        setStatusMsg('Budget saved');
+      } else {
+        setFormError(useMoneyStore.getState().error ?? 'Could not save budget.');
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Budget amount check karo');
+      setFormError(err instanceof Error ? err.message : 'Enter a valid budget amount.');
     }
   };
 
   const handleSaveBill = async () => {
+    setFormError(null);
+    clearError();
     try {
       const amountPaise = rupeesInputToPaise(billAmount);
       if (editingBillId !== null) {
@@ -393,11 +438,16 @@ export default function MoneyScreen() {
           setBillAmount('');
           setBillModalOpen(false);
           setStatusMsg('Bill updated');
+        } else {
+          setFormError(useMoneyStore.getState().error ?? 'Could not update bill.');
         }
         return;
       }
       const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
-      if (!wsId) return;
+      if (!wsId) {
+        setFormError('Create a workspace first.');
+        return;
+      }
       const created = await addBill({
         workspaceId: wsId,
         name: billName,
@@ -410,13 +460,18 @@ export default function MoneyScreen() {
         setBillName('');
         setBillAmount('');
         setBillModalOpen(false);
+        setStatusMsg('Bill added');
+      } else {
+        setFormError(useMoneyStore.getState().error ?? 'Could not save bill.');
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Check bill amount');
+      setFormError(err instanceof Error ? err.message : 'Check bill name and amount.');
     }
   };
 
   const handleSaveLoan = async () => {
+    setFormError(null);
+    clearError();
     try {
       const amountPaise = rupeesInputToPaise(loanAmount);
       if (editingLoanId !== null) {
@@ -432,11 +487,16 @@ export default function MoneyScreen() {
           setLoanAmount('');
           setLoanModalOpen(false);
           setStatusMsg('Entry updated');
+        } else {
+          setFormError(useMoneyStore.getState().error ?? 'Could not update entry.');
         }
         return;
       }
       const wsId = selectedWorkspaceId ?? activeWorkspaces[0]?.id;
-      if (!wsId) return;
+      if (!wsId) {
+        setFormError('Create a workspace first.');
+        return;
+      }
       const created = await addLoan({
         workspaceId: wsId,
         person: loanPerson,
@@ -449,9 +509,12 @@ export default function MoneyScreen() {
         setLoanPerson('');
         setLoanAmount('');
         setLoanModalOpen(false);
+        setStatusMsg('Entry saved');
+      } else {
+        setFormError(useMoneyStore.getState().error ?? 'Could not save entry.');
       }
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Check amount');
+      setFormError(err instanceof Error ? err.message : 'Check person name and amount.');
     }
   };
 
@@ -624,7 +687,13 @@ export default function MoneyScreen() {
             <Text style={[styles.sectionTitle, { color: colors.mute }]}>
               Accounts (Closing = Opening + In - Out)
             </Text>
-            <Pressable onPress={() => setAccModalOpen(true)}>
+            <Pressable
+              onPress={() => {
+                setFormError(null);
+                setAccModalOpen(true);
+              }}
+              hitSlop={8}
+            >
               <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 13 }}>
                 + Account
               </Text>
@@ -763,7 +832,13 @@ export default function MoneyScreen() {
         <>
           <View style={styles.sectionHeadRow}>
             <Text style={[styles.sectionTitle, { color: colors.mute }]}>Monthly Budgets</Text>
-            <Pressable onPress={() => setBudgetModalOpen(true)}>
+            <Pressable
+              onPress={() => {
+                setFormError(null);
+                setBudgetModalOpen(true);
+              }}
+              hitSlop={8}
+            >
               <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 13 }}>
                 + Budget
               </Text>
@@ -819,7 +894,14 @@ export default function MoneyScreen() {
 
           <View style={styles.sectionHeadRow}>
             <Text style={[styles.sectionTitle, { color: colors.mute }]}>Recurring Bills</Text>
-            <Pressable onPress={() => setBillModalOpen(true)}>
+            <Pressable
+              onPress={() => {
+                setFormError(null);
+                setEditingBillId(null);
+                setBillModalOpen(true);
+              }}
+              hitSlop={8}
+            >
               <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 13 }}>+ Bill</Text>
             </Pressable>
           </View>
@@ -887,7 +969,14 @@ export default function MoneyScreen() {
         <>
           <View style={styles.sectionHeadRow}>
             <Text style={[styles.sectionTitle, { color: colors.mute }]}>Udhaar Ledger</Text>
-            <Pressable onPress={() => setLoanModalOpen(true)}>
+            <Pressable
+              onPress={() => {
+                setFormError(null);
+                setEditingLoanId(null);
+                setLoanModalOpen(true);
+              }}
+              hitSlop={8}
+            >
               <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 13 }}>
                 + Udhaar
               </Text>
@@ -1027,9 +1116,11 @@ export default function MoneyScreen() {
         visible={txModalOpen}
         title={editingTxId !== null ? 'Edit Entry' : 'New Entry'}
         onClose={() => {
+          setFormError(null);
           setEditingTxId(null);
           setTxModalOpen(false);
         }}
+        errorText={formError}
         primaryLabel={t('common_save')}
         onPrimaryPress={() => void handleSaveTx()}
       >
@@ -1218,7 +1309,11 @@ export default function MoneyScreen() {
       <FormSheet
         visible={accModalOpen}
         title="New Account"
-        onClose={() => setAccModalOpen(false)}
+        onClose={() => {
+          setFormError(null);
+          setAccModalOpen(false);
+        }}
+        errorText={formError}
         primaryLabel={t('common_add')}
         onPrimaryPress={() => void handleCreateAccount()}
       >
@@ -1264,7 +1359,11 @@ export default function MoneyScreen() {
       <FormSheet
         visible={wsModalOpen}
         title="New Workspace"
-        onClose={() => setWsModalOpen(false)}
+        onClose={() => {
+          setFormError(null);
+          setWsModalOpen(false);
+        }}
+        errorText={formError}
         primaryLabel="Create"
         onPrimaryPress={() => void handleCreateWorkspace()}
       >
@@ -1342,7 +1441,11 @@ export default function MoneyScreen() {
       <FormSheet
         visible={budgetModalOpen}
         title="Set Monthly Budget"
-        onClose={() => setBudgetModalOpen(false)}
+        onClose={() => {
+          setFormError(null);
+          setBudgetModalOpen(false);
+        }}
+        errorText={formError}
         primaryLabel={t('common_save')}
         onPrimaryPress={() => void handleSaveBudget()}
       >
@@ -1353,25 +1456,33 @@ export default function MoneyScreen() {
         >
           {categories
             .filter((c) => c.kind === 'expense')
-            .map((c) => (
-              <Pressable
-                key={c.id}
-                onPress={() => setBudCatId(c.id)}
-                style={[
-                  styles.chipSm,
-                  { backgroundColor: budCatId === c.id ? colors.accent : colors.bg },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: budCatId === c.id ? colors.onAccent : colors.ink,
-                    fontSize: 12,
-                  }}
+            .map((c) => {
+              const selectedBudCatId =
+                budCatId ??
+                categories.find(
+                  (cat) =>
+                    cat.workspaceId === (selectedWorkspaceId ?? activeWorkspaces[0]?.id) &&
+                    cat.kind === 'expense'
+                )?.id ??
+                categories.find((cat) => cat.kind === 'expense')?.id;
+              const active = selectedBudCatId === c.id;
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => setBudCatId(c.id)}
+                  style={[styles.chipSm, { backgroundColor: active ? colors.accent : colors.bg }]}
                 >
-                  {c.name}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={{
+                      color: active ? colors.onAccent : colors.ink,
+                      fontSize: 12,
+                    }}
+                  >
+                    {c.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
         </ScrollView>
         <TextInput
           value={budLimit}
@@ -1387,9 +1498,11 @@ export default function MoneyScreen() {
         visible={billModalOpen}
         title={editingBillId !== null ? 'Edit Bill' : 'New Monthly Bill'}
         onClose={() => {
+          setFormError(null);
           setEditingBillId(null);
           setBillModalOpen(false);
         }}
+        errorText={formError}
         primaryLabel={t('common_save')}
         onPrimaryPress={() => void handleSaveBill()}
       >
@@ -1422,9 +1535,11 @@ export default function MoneyScreen() {
         visible={loanModalOpen}
         title={editingLoanId !== null ? 'Edit Entry' : 'New Loan / Udhaar'}
         onClose={() => {
+          setFormError(null);
           setEditingLoanId(null);
           setLoanModalOpen(false);
         }}
+        errorText={formError}
         primaryLabel={t('common_save')}
         onPrimaryPress={() => void handleSaveLoan()}
       >

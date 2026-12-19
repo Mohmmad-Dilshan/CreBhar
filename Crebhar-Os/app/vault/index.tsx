@@ -78,6 +78,7 @@ function VaultUnlockedContent() {
   const [docNumber, setDocNumber] = useState('');
   const [docTags, setDocTags] = useState('');
   const [docPages, setDocPages] = useState<PickedPageInput[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Folder modal
   const [newFolderName, setNewFolderName] = useState('');
@@ -123,60 +124,86 @@ function VaultUnlockedContent() {
   }, [documents, folderNameById, folders, onlyExpiring, searchQuery, selectedFolderId]);
 
   const pickFromCamera = async (onPick: (page: PickedPageInput) => void) => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-    });
-    if (!res.canceled && res.assets[0]?.uri) {
-      onPick({
-        sourceUri: res.assets[0].uri,
-        mime: res.assets[0].mimeType ?? 'image/jpeg',
-        originalName: res.assets[0].fileName ?? undefined,
+    try {
+      setFormError(null);
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        setFormError('Camera permission denied. Enable it in device Settings.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
       });
+      if (!res.canceled && res.assets[0]?.uri) {
+        onPick({
+          sourceUri: res.assets[0].uri,
+          mime: res.assets[0].mimeType ?? 'image/jpeg',
+          originalName: res.assets[0].fileName ?? undefined,
+        });
+      }
+    } catch {
+      setFormError('Could not open camera on this device.');
     }
   };
 
   const pickFromGallery = async (onPickMany: (pages: PickedPageInput[]) => void) => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsMultipleSelection: true,
-      quality: 0.85,
-    });
-    if (!res.canceled && res.assets.length > 0) {
-      onPickMany(
-        res.assets.map((a) => ({
-          sourceUri: a.uri,
-          mime: a.mimeType ?? 'image/jpeg',
-          originalName: a.fileName ?? undefined,
-        }))
-      );
+    try {
+      setFormError(null);
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setFormError('Photos permission denied. Enable it in device Settings.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets.length > 0) {
+        onPickMany(
+          res.assets.map((a) => ({
+            sourceUri: a.uri,
+            mime: a.mimeType ?? 'image/jpeg',
+            originalName: a.fileName ?? undefined,
+          }))
+        );
+      }
+    } catch {
+      setFormError('Could not open gallery right now.');
     }
   };
 
   const pickPdfOrDoc = async (onPickMany: (pages: PickedPageInput[]) => void) => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
-      multiple: true,
-      copyToCacheDirectory: true,
-    });
-    if (!res.canceled && res.assets.length > 0) {
-      onPickMany(
-        res.assets.map((a) => ({
-          sourceUri: a.uri,
-          mime: a.mimeType ?? 'application/pdf',
-          originalName: a.name,
-        }))
-      );
+    try {
+      setFormError(null);
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (!res.canceled && res.assets.length > 0) {
+        onPickMany(
+          res.assets.map((a) => ({
+            sourceUri: a.uri,
+            mime: a.mimeType ?? 'application/pdf',
+            originalName: a.name,
+          }))
+        );
+      }
+    } catch {
+      setFormError('Could not pick file right now.');
     }
   };
 
   const handleCreateDoc = async () => {
+    clearError();
+    setFormError(null);
     const targetFolder = docFolderId ?? selectedFolderId ?? folders[0]?.id;
-    if (!targetFolder) return;
+    if (!targetFolder) {
+      setFormError('Create a folder first.');
+      return;
+    }
     const created = await addDocument({
       folderId: targetFolder,
       title: docTitle,
@@ -196,19 +223,27 @@ function VaultUnlockedContent() {
       setDocTags('');
       setDocPages([]);
       setAddDocOpen(false);
+    } else {
+      setFormError(useVaultStore.getState().error ?? 'Enter a document title.');
     }
   };
 
   const handleCreateFolder = async () => {
+    clearError();
+    setFormError(null);
     const created = await addFolder(newFolderName, selectedFolderId);
     if (created) {
       void triggerLightHaptic();
       setNewFolderName('');
       setAddFolderOpen(false);
+    } else {
+      setFormError(useVaultStore.getState().error ?? 'Enter a folder name.');
     }
   };
 
   const handleCreateEdu = async () => {
+    clearError();
+    setFormError(null);
     const created = await addEducationEntry({
       level: eduLevel,
       institute: eduInstitute,
@@ -225,6 +260,8 @@ function VaultUnlockedContent() {
       setEduScore('');
       setEduLinkedDocId(null);
       setAddEduOpen(false);
+    } else {
+      setFormError(useVaultStore.getState().error ?? 'Check education details.');
     }
   };
 
@@ -266,6 +303,8 @@ function VaultUnlockedContent() {
             </Pressable>
             <Pressable
               onPress={() => {
+                setFormError(null);
+                clearError();
                 setDocFolderId(selectedFolderId ?? folders[0]?.id ?? null);
                 setAddDocOpen(true);
               }}
@@ -361,7 +400,14 @@ function VaultUnlockedContent() {
 
           <View style={styles.folderBarHead}>
             <Text style={[styles.sectionHeading, { color: colors.mute }]}>Folders</Text>
-            <Pressable onPress={() => setAddFolderOpen(true)} style={styles.inlineLinkBtn}>
+            <Pressable
+              onPress={() => {
+                setFormError(null);
+                clearError();
+                setAddFolderOpen(true);
+              }}
+              style={styles.inlineLinkBtn}
+            >
               <FolderPlus size={15} color={colors.accent} />
               <Text style={[styles.inlineLinkText, { color: colors.accent }]}>
                 {selectedFolderId ? '+ Subfolder' : '+ Folder'}
@@ -505,7 +551,14 @@ function VaultUnlockedContent() {
             <Text style={[styles.sectionHeading, { color: colors.mute }]}>
               10th {'→'} 12th {'→'} Graduation
             </Text>
-            <Pressable onPress={() => setAddEduOpen(true)} style={styles.inlineLinkBtn}>
+            <Pressable
+              onPress={() => {
+                setFormError(null);
+                clearError();
+                setAddEduOpen(true);
+              }}
+              style={styles.inlineLinkBtn}
+            >
               <Plus size={15} color={colors.accent} />
               <Text style={[styles.inlineLinkText, { color: colors.accent }]}>Add Education</Text>
             </Pressable>
@@ -586,7 +639,11 @@ function VaultUnlockedContent() {
       <FormSheet
         visible={addDocOpen}
         title="New Document"
-        onClose={() => setAddDocOpen(false)}
+        onClose={() => {
+          setFormError(null);
+          setAddDocOpen(false);
+        }}
+        errorText={formError ?? error}
         primaryLabel="Save"
         onPrimaryPress={() => void handleCreateDoc()}
       >
@@ -695,7 +752,11 @@ function VaultUnlockedContent() {
       <FormSheet
         visible={addFolderOpen}
         title={selectedFolderId ? 'New Subfolder' : 'New Folder'}
-        onClose={() => setAddFolderOpen(false)}
+        onClose={() => {
+          setFormError(null);
+          setAddFolderOpen(false);
+        }}
+        errorText={formError ?? error}
         primaryLabel="Create"
         onPrimaryPress={() => void handleCreateFolder()}
       >
@@ -711,7 +772,11 @@ function VaultUnlockedContent() {
       <FormSheet
         visible={addEduOpen}
         title="Add Education"
-        onClose={() => setAddEduOpen(false)}
+        onClose={() => {
+          setFormError(null);
+          setAddEduOpen(false);
+        }}
+        errorText={formError ?? error}
         primaryLabel="Save"
         onPrimaryPress={() => void handleCreateEdu()}
       >
@@ -785,6 +850,7 @@ function VaultUnlockedContent() {
       <Modal
         visible={viewingDoc !== null}
         transparent
+        statusBarTranslucent
         animationType="slide"
         onRequestClose={() => setViewingDoc(null)}
       >
