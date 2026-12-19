@@ -95,7 +95,8 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
 - [x] Dashboard (workspace summary cards, money, goals, upcoming important days, expiring docs, pending reimbursements)
 - [x] Full security audit (`SECURITY.md`: zero secrets in git, lock works, `FLAG_SECURE`, v2 encrypted backup tested)
 - [x] Erase-all-data (double confirm) + restore guide + module visibility toggles
-- [ ] Signed release APK + 7-day real daily use QA (queued at very end on physical Android phone)
+- [x] Signed release APK built & v2-verified locally (`com.crebhar.os` v2.1.0, `arm64-v8a` + `armeabi-v7a`, 55.87 MB)
+- [ ] 7-day real daily use QA on physical Android phone (`adb install -r ...`)
 
 ---
 

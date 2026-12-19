@@ -57,7 +57,10 @@ coverage/
 *backup*.zip
 
 # generated native folders
+/android
 /ios
+*.apk
+*.aab
 /android
 *.apk
 *.aab

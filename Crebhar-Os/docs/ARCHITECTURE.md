@@ -15,12 +15,12 @@ Unified architecture combining v1 foundation, v2 Life OS modules (`ARCHITECTURE-
 - **Preferences vs Secrets Storage:**
   - Non-sensitive prefs (theme, alarm tone, voice lang): `@react-native-async-storage/async-storage` (and/or SQLite `settings` table)
   - Sensitive secrets (app lock PIN hash, vault/backup keys, optional API key): **exclusively `expo-secure-store`**
-- **Future Native Modules (to be proposed & installed per version via `npx expo install`):**
+- **Native Modules (Installed & Active at v2.1):**
   - `v0.2`: `expo-sqlite`, `drizzle-orm`, `@gorhom/bottom-sheet`, `zustand`
-  - `v0.3`: `expo-notifications` (plus `@notifee/react-native` evaluation on real Android device if exact alarm needs it)
-  - `v0.5`: `expo-document-picker`, `expo-image-picker`, `expo-file-system`, `expo-local-authentication`, document scanner, `FLAG_SECURE` support
-  - `v0.6`: `expo-print`, `expo-sharing`, encrypted ZIP backup library
-  - `v1.1–v1.2`: `expo-speech-recognition`, `react-native-gifted-charts`
+  - `v0.3`: `expo-notifications` (exact alarm + 10m snooze + boot reschedule)
+  - `v0.5`: `expo-document-picker`, `expo-image-picker`, `expo-file-system`, `expo-local-authentication`, `expo-screen-capture` (`FLAG_SECURE`)
+  - `v0.6`: `expo-print`, `expo-sharing`, `expo-crypto`, `jszip` (AES-256-GCM encrypted ZIP backup)
+  - `v1.1–v1.2`: `expo-speech-recognition`, `react-native-svg` (Pomodoro timer & weekly stats SVG bars)
 
 ## Folder Structure (`Crebhar-Os/`)
 
@@ -29,22 +29,26 @@ Crebhar-Os/
 ├── app/                         # Expo Router screens
 │   ├── _layout.tsx              # Root providers (SafeArea, GestureHandler, Theme)
 │   ├── (tabs)/
-│   │   ├── _layout.tsx          # Custom blur TabBar + center FAB
-│   │   ├── index.tsx            # Aaj (Today)
-│   │   ├── plan.tsx             # Upcoming + Monthly Planner
-│   │   ├── focus.tsx            # Focus Timer (Agent slot in v2.0)
-│   │   └── more.tsx             # Module Hub (Stats, Vault, Money, Settings...)
+│   │   ├── _layout.tsx          # Custom blur TabBar (Aaj | Plan | [+] | Agent | More)
+│   │   ├── index.tsx            # Aaj (Today + Daily Brief + Voice Mic + Dashboard)
+│   │   ├── plan.tsx             # Upcoming + Month Calendar + Goals
+│   │   ├── agent.tsx            # Personal Agent (Offline Hinglish Rules + Optional LLM)
+│   │   └── more.tsx             # Module Hub (Focus, Habits, Study, Work, Travel, Home, Vault, Money...)
 │   ├── add.tsx                  # Quick Add sheet / modal
-│   └── settings.tsx             # Theme, preferences, backup/security (plus module routes later)
+│   ├── focus/                   # Background-accurate Pomodoro timer
+│   ├── money/, goals/, ideas/, notes/, checklists/, dashboard/, vault/, profile/, habits/, stats/, study/, work/, travel/, home/
+│   └── settings.tsx             # Theme, alarms, quiet hours, modules, v2 backup, erase-all-data
 ├── src/
 │   ├── core/                    # Shared infra (only layer features can import)
 │   │   ├── theme/               # tokens.ts, ThemeProvider.tsx, types.ts
-│   │   ├── storage/             # typed AsyncStorage / SecureStore wrappers
-│   │   ├── db/                  # (v0.2+) schema.ts, client.ts, migrations/
-│   │   ├── notifications/       # (v0.3+) alarm & reminder scheduler
-│   │   ├── security/            # (v0.5+) app lock, encryption, FLAG_SECURE helpers
-│   │   ├── search/              # (v0.5+) unified metadata search index
-│   │   └── utils/               # date, currency (paise), validation helpers
+│   │   ├── storage/             # typed AsyncStorage / SecureStore / moduleToggles
+│   │   ├── db/                  # schema.ts, client.ts, forward-only migrations (m0000–m0011)
+│   │   ├── notifications/       # alarm, important days, backup & night review scheduler
+│   │   ├── security/            # app lock, ID masking, FLAG_SECURE, double-confirm eraseAllData
+│   │   ├── backup/              # AES-256-GCM encrypted ZIP v2 export/restore & CSV export
+│   │   ├── briefs/              # morning/night/weekly briefs engine + nudge cap + quiet hours
+│   │   ├── search/              # unified metadata search index
+│   │   └── utils/               # date, currency (paise), Hinglish parser, print/PDF helpers
 │   ├── components/              # Shared pure UI components (BrandLogo, BlurTabBar, ThemeMenu, ScreenHeader, ErrorBoundary)
 │   └── features/                # Isolated domain modules (NEVER direct-import sibling features)
 │       ├── tasks/
