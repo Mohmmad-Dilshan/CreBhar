@@ -13,7 +13,6 @@ import Animated, {
 
 import { useI18n } from '@/core/i18n';
 import { radius, spacing, typography, useTheme } from '@/core/theme';
-import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
 import { useTasksStore } from '@/features/tasks';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -28,11 +27,64 @@ const TAB_LABEL_KEYS = {
   more: 'tab_more',
 } as const;
 
-function TabIcon({ name, color }: { name: string; color: string }) {
-  if (name === 'index') return <Sun size={21} color={color} strokeWidth={2.1} />;
-  if (name === 'plan') return <Calendar size={21} color={color} strokeWidth={2.1} />;
-  if (name === 'agent') return <Sparkles size={21} color={color} strokeWidth={2.1} />;
-  return <LayoutGrid size={21} color={color} strokeWidth={2.1} />;
+function TabIcon({ name, color, focused }: { name: string; color: string; focused: boolean }) {
+  const sw = focused ? 2.4 : 1.95;
+  if (name === 'index') return <Sun size={20} color={color} strokeWidth={sw} />;
+  if (name === 'plan') return <Calendar size={20} color={color} strokeWidth={sw} />;
+  if (name === 'agent') return <Sparkles size={20} color={color} strokeWidth={sw} />;
+  return <LayoutGrid size={20} color={color} strokeWidth={sw} />;
+}
+
+function TabButtonItem({
+  name,
+  label,
+  isFocused,
+  onPress,
+}: {
+  name: string;
+  label: string;
+  isFocused: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const pressScale = useSharedValue(1);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.get() }],
+  }));
+
+  const color = isFocused ? colors.accent : colors.mute;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => {
+        if (!reducedMotion) pressScale.set(withSpring(0.9, { damping: 16, stiffness: 320 }));
+      }}
+      onPressOut={() => {
+        if (!reducedMotion) pressScale.set(withSpring(1, { damping: 14, stiffness: 260 }));
+      }}
+      accessibilityRole="tab"
+      accessibilityState={isFocused ? { selected: true } : {}}
+      accessibilityLabel={label}
+      style={styles.tabItem}
+    >
+      <Animated.View style={[styles.tabInner, animStyle]}>
+        <View
+          style={[styles.iconPill, isFocused ? { backgroundColor: colors.accentTint } : undefined]}
+        >
+          <TabIcon name={name} color={color} focused={isFocused} />
+        </View>
+        <Text
+          style={[styles.tabLabel, { color, fontWeight: isFocused ? '700' : '500' }]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
 }
 
 export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
@@ -41,9 +93,10 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
   const openAddSheet = useTasksStore((s) => s.openAddSheet);
   const reducedMotion = useReducedMotion();
   const fabScale = useSharedValue(1);
+  const fabRotate = useSharedValue(0);
 
   const fabAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: fabScale.get() }],
+    transform: [{ scale: fabScale.get() }, { rotate: `${fabRotate.get()}deg` }],
   }));
 
   const routes = state.routes;
@@ -51,14 +104,13 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
   const leftRoutes = routes.slice(0, 2);
   const rightRoutes = routes.slice(2, 4);
   const bottomPad = Math.max(insets.bottom, spacing.sm);
-  const barHeight = 60 + bottomPad;
+  const barHeight = 62 + bottomPad;
 
   const renderTab = (route: (typeof routes)[number], index: number) => {
     const isFocused = state.index === index;
     const descriptor = descriptors[route.key];
     const labelKey = TAB_LABEL_KEYS[route.name as keyof typeof TAB_LABEL_KEYS];
     const label = labelKey ? t(labelKey) : (descriptor?.options.title ?? route.name);
-    const color = isFocused ? colors.accent : colors.mute;
 
     const onPress = () => {
       const event = emitter.emit({
@@ -67,45 +119,38 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
         canPreventDefault: true,
       });
       if (!isFocused && !event.defaultPrevented) {
-        void triggerSelectionHaptic();
         navigateToTab(route.key);
       }
     };
 
     return (
-      <Pressable
+      <TabButtonItem
         key={route.key}
+        name={route.name}
+        label={label}
+        isFocused={isFocused}
         onPress={onPress}
-        accessibilityRole="tab"
-        accessibilityState={isFocused ? { selected: true } : {}}
-        accessibilityLabel={label}
-        style={({ pressed }) => [styles.tabItem, { opacity: pressed ? 0.72 : 1 }]}
-      >
-        <TabIcon name={route.name} color={color} />
-        <Text style={[styles.tabLabel, { color }]} numberOfLines={1}>
-          {label}
-        </Text>
-      </Pressable>
+      />
     );
   };
 
   const handleFabPress = () => {
-    void triggerLightHaptic();
     openAddSheet(activeRouteName === 'plan' ? 'tomorrow' : 'today');
   };
 
   const handleFabPressIn = () => {
     if (reducedMotion) return;
-    fabScale.set(withSpring(0.92, { damping: 14, stiffness: 260 }));
+    fabScale.set(withSpring(0.9, { damping: 14, stiffness: 280 }));
+    fabRotate.set(withSpring(45, { damping: 14, stiffness: 260 }));
   };
 
   const handleFabPressOut = () => {
     if (reducedMotion) return;
-    fabScale.set(withSpring(1, { damping: 12, stiffness: 200 }));
+    fabScale.set(withSpring(1, { damping: 12, stiffness: 220 }));
+    fabRotate.set(withSpring(0, { damping: 14, stiffness: 220 }));
   };
 
   return (
-    // Outer wrapper includes the protruding FAB area so Android ViewGroup never clips touches.
     <View pointerEvents="box-none" style={[styles.outer, { height: barHeight + FAB_OVERHANG }]}>
       <View
         style={[
@@ -120,7 +165,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.tabBarBg }]} />
         ) : (
           <BlurView
-            intensity={78}
+            intensity={82}
             tint={resolved === 'dark' || resolved === 'midnight' ? 'dark' : 'light'}
             style={StyleSheet.absoluteFill}
           />
@@ -129,7 +174,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: colors.tabBarBg, opacity: Platform.OS === 'web' ? 0 : 0.74 },
+            { backgroundColor: colors.tabBarBg, opacity: Platform.OS === 'web' ? 0 : 0.78 },
           ]}
         />
       </View>
@@ -154,7 +199,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
         style={[
           styles.fabWrap,
           {
-            bottom: bottomPad + 22,
+            bottom: bottomPad + 24,
           },
         ]}
       >
@@ -166,13 +211,7 @@ export function BlurTabBar({ state, descriptors, emitter, navigateToTab, insets 
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={t('today_add_first')}
-            style={({ pressed }) => [
-              styles.fabTouchable,
-              {
-                borderColor: 'rgba(255,255,255,0.45)',
-                opacity: pressed ? 0.92 : 1,
-              },
-            ]}
+            style={[styles.fabTouchable, { borderColor: 'rgba(255,255,255,0.45)' }]}
           >
             <LinearGradient
               colors={[colors.accentGradientStart, colors.accentGradientEnd]}
@@ -221,7 +260,16 @@ const styles = StyleSheet.create({
     minHeight: spacing.minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+  },
+  tabInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  iconPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
   tabLabel: {
     ...typography.tabLabel,
@@ -243,7 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     overflow: 'hidden',
     elevation: 10,
-    shadowColor: '#4636E8',
+    shadowColor: '#4338CA',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.34,
     shadowRadius: 14,

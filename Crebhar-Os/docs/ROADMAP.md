@@ -142,6 +142,15 @@ Har version ke end me: `npx tsc --noEmit` + Jest tests pass + APK build + real p
   - Pinned Agent composer above tab bar with auto-scrolling chat history and send spinner
   - Added inline `+ Add Task` quick bar on `Today` screen, keyboard `returnKeyType="done"` across inline forms, and removed silent early returns / hidden background errors across `Money`, `Vault`, `Plan`, `Goals`, `Checklists`, `Work`, `Travel`, `Profile`, `Notes`, `Settings`, `VoiceCaptureModal`, and `VaultLockGate`
 
+- [x] **v3.2.0 — Muse Companion Mascot, Zero Vibration, Multi-Provider AI & Alarm Controls:**
+  - Introduced original minimal glowing companion mascot (`CrebharMascot` with 5 moods: `idle`, `happy`, `thinking`, `sleepy`, `alert`) + full-bleed deep aurora mascot icon set (`icon.png`, adaptive foreground/background/monochrome, splash)
+  - Eliminated double-splash flicker with a single seamless fade-out handoff (`#141736`)
+  - Disabled touch vibration (haptics) and alarm vibration by default (opt-in toggles in `Settings`), replaced with smooth silent spring/pill tab bar animations
+  - Upgraded Assistant AI to support **Gemini, OpenAI, Groq, OpenRouter, and Custom HTTPS** with key auto-detection, live **Test & Save Key** (15s timeout, `max_tokens: 450`, friendly `401`/`403`/`429`/`5xx`/offline errors), auto-enable on pass, and safe **Remove Key** confirmation
+  - Upgraded Android alarms with sound modes (`Exact Ring`, `Gentle`, `Silent Visual`) using **versioned immutable Android channel IDs** + inline permission warning inside `AddTaskSheet`
+  - Simplified `More` hub into **Core Tools** (6 items) + expandable **More Tools** section
+  - Hardened Android manifest with `allowBackup: false`
+
 ---
 
 ## Later

@@ -4,6 +4,8 @@ export {
   CATEGORY_TASK_ALARM,
   CHANNEL_ALARMS,
   CHANNEL_REMINDERS,
+  resolveAlarmChannelId,
+  resolveReminderChannelId,
   SNOOZE_MINUTES_DEFAULT,
 } from './constants';
 export {

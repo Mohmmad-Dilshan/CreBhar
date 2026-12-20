@@ -53,7 +53,12 @@ import {
   isValidEraseConfirmation,
 } from '@/core/security/eraseAllData';
 import { OPTIONAL_MODULE_META, useModuleTogglesStore } from '@/core/storage/moduleToggles';
-import { loadLastBackupAt } from '@/core/storage/preferences';
+import {
+  loadHapticsEnabled,
+  loadLastBackupAt,
+  saveHapticsEnabled,
+  type AlarmSoundMode,
+} from '@/core/storage/preferences';
 import {
   palettes,
   radius,
@@ -63,7 +68,12 @@ import {
   useTheme,
   type ThemeMode,
 } from '@/core/theme';
-import { triggerLightHaptic, triggerSelectionHaptic } from '@/core/utils/haptics';
+import {
+  isHapticsEnabledRuntime,
+  setHapticsEnabledRuntime,
+  triggerLightHaptic,
+  triggerSelectionHaptic,
+} from '@/core/utils/haptics';
 import { useAgentStore } from '@/features/agent';
 import { useChecklistsStore } from '@/features/checklists';
 import { useFocusStore } from '@/features/focus';
@@ -112,6 +122,10 @@ export default function SettingsScreen() {
   const { t, language, setLanguage, availableLanguages } = useI18n();
 
   const permissionStatus = useRemindersStore((s) => s.permissionStatus);
+  const alarmVibration = useRemindersStore((s) => s.alarmVibration);
+  const alarmSoundMode = useRemindersStore((s) => s.alarmSoundMode);
+  const setAlarmVibration = useRemindersStore((s) => s.setAlarmVibration);
+  const setAlarmSoundMode = useRemindersStore((s) => s.setAlarmSoundMode);
   const openPermissionModal = useRemindersStore((s) => s.openPermissionModal);
   const openBatteryGuide = useRemindersStore((s) => s.openBatteryGuide);
   const triggerTestNotification = useRemindersStore((s) => s.triggerTestNotification);
@@ -155,6 +169,7 @@ export default function SettingsScreen() {
     text: string;
   } | null>(null);
   const [quietHours, setQuietHours] = useState<QuietHoursConfig>(DEFAULT_QUIET_HOURS);
+  const [touchHaptics, setTouchHaptics] = useState<boolean>(() => isHapticsEnabledRuntime());
 
   const rehydrateAllStores = async () => {
     await Promise.all([
@@ -181,6 +196,10 @@ export default function SettingsScreen() {
   useEffect(() => {
     void loadLastBackupAt().then(setLastBackupAt);
     void loadQuietHoursConfig().then(setQuietHours);
+    void loadHapticsEnabled().then((val) => {
+      setTouchHaptics(val);
+      setHapticsEnabledRuntime(val);
+    });
   }, []);
 
   const backupDue = isBackupOverdue(lastBackupAt);
@@ -285,7 +304,7 @@ export default function SettingsScreen() {
         <View style={styles.brandInfo}>
           <Text style={[styles.brandTitle, { color: colors.ink }]}>Crebhar</Text>
           <Text style={[styles.brandMeta, { color: colors.mute }]}>
-            {t('settings_version_label')} · {Constants.expoConfig?.version ?? '3.1.0'}
+            {t('settings_version_label')} · {Constants.expoConfig?.version ?? '3.2.0'}
           </Text>
         </View>
       </View>
@@ -462,7 +481,6 @@ export default function SettingsScreen() {
         <ListRow
           title={t('settings_quiet_hours')}
           subtitle={t('settings_quiet_hours_sub')}
-          showDivider={false}
           rightSlot={
             <Switch
               value={quietHours.enabled}
@@ -475,6 +493,72 @@ export default function SettingsScreen() {
             />
           }
         />
+        <ListRow
+          title="Alarm Vibration"
+          subtitle="Off by default — sound-only alert"
+          rightSlot={
+            <Switch
+              value={alarmVibration}
+              onValueChange={(val) => {
+                void setAlarmVibration(val);
+                showToast(val ? 'Alarm vibration ON' : 'Alarm vibration OFF');
+              }}
+              trackColor={{ false: colors.line, true: colors.accent }}
+            />
+          }
+        />
+        <ListRow
+          title="Touch Vibration (Haptics)"
+          subtitle="Off by default — silent smooth taps"
+          rightSlot={
+            <Switch
+              value={touchHaptics}
+              onValueChange={(val) => {
+                setTouchHaptics(val);
+                setHapticsEnabledRuntime(val);
+                void saveHapticsEnabled(val);
+                showToast(val ? 'Touch vibration ON' : 'Touch vibration OFF');
+              }}
+              trackColor={{ false: colors.line, true: colors.accent }}
+            />
+          }
+        />
+        {(
+          [
+            {
+              id: 'alarm' as AlarmSoundMode,
+              label: 'Alarm Sound: Exact Ring',
+              sub: 'Uses alarm audio stream & DND bypass',
+            },
+            {
+              id: 'gentle' as AlarmSoundMode,
+              label: 'Alarm Sound: Gentle',
+              sub: 'Uses standard notification sound',
+            },
+            {
+              id: 'silent' as AlarmSoundMode,
+              label: 'Alarm Sound: Silent Visual',
+              sub: 'Shows banner only with no sound',
+            },
+          ] as const
+        ).map((item, idx, arr) => {
+          const selected = alarmSoundMode === item.id;
+          return (
+            <ListRow
+              key={item.id}
+              title={item.label}
+              subtitle={item.sub}
+              showDivider={idx < arr.length - 1}
+              rightSlot={
+                selected ? <Check size={18} color={colors.accent} strokeWidth={2.5} /> : undefined
+              }
+              onPress={() => {
+                void setAlarmSoundMode(item.id);
+                showToast(`Updated: ${item.label}`);
+              }}
+            />
+          );
+        })}
       </GroupedSection>
 
       <GroupedSection title={t('settings_section_security')}>

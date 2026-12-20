@@ -17,14 +17,19 @@ import {
 } from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 
+import {
+  loadAlarmSoundMode,
+  loadAlarmVibrationEnabled,
+  type AlarmSoundMode,
+} from '@/core/storage/preferences';
 import { parseLocalIsoDateTime } from '@/core/utils/date';
 
 import {
   ACTION_MARK_DONE,
   ACTION_SNOOZE_10,
   CATEGORY_TASK_ALARM,
-  CHANNEL_ALARMS,
-  CHANNEL_REMINDERS,
+  resolveAlarmChannelId,
+  resolveReminderChannelId,
 } from './constants';
 
 export type PermissionStatusKind = 'granted' | 'denied' | 'undetermined';
@@ -45,16 +50,77 @@ export interface SchedulableTaskLike {
 }
 
 let initialized = false;
+let currentSoundMode: AlarmSoundMode = 'alarm';
+let currentVibrate = false;
 
-export async function initializeNotifications(): Promise<void> {
+async function ensureAndroidChannels(
+  soundMode: AlarmSoundMode,
+  vibrate: boolean
+): Promise<{ alarmChannelId: string; reminderChannelId: string }> {
+  const alarmChannelId = resolveAlarmChannelId(soundMode, vibrate);
+  const reminderChannelId = resolveReminderChannelId(vibrate);
+
+  if (Platform.OS !== 'android') {
+    return { alarmChannelId, reminderChannelId };
+  }
+
+  try {
+    await setNotificationChannelAsync(reminderChannelId, {
+      name: vibrate ? 'Task Reminders (Vibrate)' : 'Task Reminders',
+      importance: AndroidImportance.HIGH,
+      sound: 'default',
+      enableVibrate: vibrate,
+      ...(vibrate ? { vibrationPattern: [0, 220, 140, 220] } : {}),
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+    });
+
+    await setNotificationChannelAsync(alarmChannelId, {
+      name:
+        soundMode === 'silent'
+          ? 'Task Alarms (Silent Visual)'
+          : soundMode === 'gentle'
+            ? 'Task Alarms (Gentle)'
+            : 'Task Alarms (Exact)',
+      importance: soundMode === 'silent' ? AndroidImportance.HIGH : AndroidImportance.MAX,
+      sound: soundMode === 'silent' ? null : 'default',
+      bypassDnd: soundMode === 'alarm',
+      enableVibrate: vibrate,
+      ...(vibrate ? { vibrationPattern: [0, 450, 250, 450] } : {}),
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+      ...(soundMode === 'silent'
+        ? {}
+        : {
+            audioAttributes: {
+              usage:
+                soundMode === 'alarm'
+                  ? AndroidAudioUsage.ALARM
+                  : AndroidAudioUsage.NOTIFICATION_EVENT,
+              contentType: AndroidAudioContentType.SONIFICATION,
+            },
+          }),
+    });
+  } catch {
+    // Ignore OEM notification channel setup errors
+  }
+
+  return { alarmChannelId, reminderChannelId };
+}
+
+export async function initializeNotifications(opts?: {
+  soundMode?: AlarmSoundMode;
+  vibrate?: boolean;
+}): Promise<void> {
   if (Platform.OS === 'web') return;
+
+  currentSoundMode = opts?.soundMode ?? (await loadAlarmSoundMode());
+  currentVibrate = opts?.vibrate ?? (await loadAlarmVibrationEnabled());
 
   if (!initialized) {
     setNotificationHandler({
       handleNotification: async () => ({
         shouldShowBanner: true,
         shouldShowList: true,
-        shouldPlaySound: true,
+        shouldPlaySound: currentSoundMode !== 'silent',
         shouldSetBadge: false,
         priority: AndroidNotificationPriority.MAX,
       }),
@@ -62,45 +128,18 @@ export async function initializeNotifications(): Promise<void> {
     initialized = true;
   }
 
-  if (Platform.OS === 'android') {
-    try {
-      await setNotificationChannelAsync(CHANNEL_REMINDERS, {
-        name: 'Task Reminders',
-        importance: AndroidImportance.HIGH,
-        sound: 'default',
-        enableVibrate: true,
-        vibrationPattern: [0, 250, 150, 250],
-        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-      });
-
-      await setNotificationChannelAsync(CHANNEL_ALARMS, {
-        name: 'Task Alarms (Exact)',
-        importance: AndroidImportance.MAX,
-        sound: 'default',
-        bypassDnd: true,
-        enableVibrate: true,
-        vibrationPattern: [0, 500, 250, 500, 250, 700],
-        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-        audioAttributes: {
-          usage: AndroidAudioUsage.ALARM,
-          contentType: AndroidAudioContentType.SONIFICATION,
-        },
-      });
-    } catch {
-      // Ignore OEM notification channel setup errors
-    }
-  }
+  await ensureAndroidChannels(currentSoundMode, currentVibrate);
 
   try {
     await setNotificationCategoryAsync(CATEGORY_TASK_ALARM, [
       {
         identifier: ACTION_SNOOZE_10,
-        buttonTitle: '10 min baad',
+        buttonTitle: 'Snooze 10m',
         options: { opensAppToForeground: true },
       },
       {
         identifier: ACTION_MARK_DONE,
-        buttonTitle: 'Done mark karo',
+        buttonTitle: 'Mark Done',
         options: { opensAppToForeground: true },
       },
     ]);
@@ -164,11 +203,12 @@ async function scheduleDateNotification(params: {
   }
 
   await initializeNotifications();
+  const alarmChannelId = resolveAlarmChannelId(currentSoundMode, currentVibrate);
 
   const content: NotificationContentInput = {
     title,
     body,
-    sound: 'default',
+    sound: currentSoundMode === 'silent' ? undefined : 'default',
     priority: AndroidNotificationPriority.MAX,
     categoryIdentifier: CATEGORY_TASK_ALARM,
     data: { taskId },
@@ -180,7 +220,7 @@ async function scheduleDateNotification(params: {
       trigger: {
         type: SchedulableTriggerInputTypes.DATE,
         date: triggerDate,
-        channelId: CHANNEL_ALARMS,
+        channelId: alarmChannelId,
         delivery: 'alarmClock',
       },
     });
@@ -192,7 +232,7 @@ async function scheduleDateNotification(params: {
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
           date: triggerDate,
-          channelId: CHANNEL_ALARMS,
+          channelId: alarmChannelId,
           delivery: 'bestEffort',
         },
       });
@@ -319,7 +359,7 @@ export async function scheduleDocumentExpiryAlerts(params: {
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
           date: triggerDate,
-          channelId: CHANNEL_REMINDERS,
+          channelId: resolveReminderChannelId(currentVibrate),
           delivery: 'bestEffort',
         },
       });
@@ -350,7 +390,7 @@ export async function schedule30DayBackupReminder(
       trigger: {
         type: SchedulableTriggerInputTypes.DATE,
         date: triggerDate,
-        channelId: CHANNEL_REMINDERS,
+        channelId: resolveReminderChannelId(currentVibrate),
         delivery: 'bestEffort',
       },
     });
@@ -386,7 +426,9 @@ export async function scheduleOneShotReminderNotification(params: {
       trigger: {
         type: SchedulableTriggerInputTypes.DATE,
         date: params.triggerDate,
-        channelId: params.exact ? CHANNEL_ALARMS : CHANNEL_REMINDERS,
+        channelId: params.exact
+          ? resolveAlarmChannelId(currentSoundMode, currentVibrate)
+          : resolveReminderChannelId(currentVibrate),
         delivery: params.exact ? 'alarmClock' : 'bestEffort',
       },
     });
@@ -397,7 +439,7 @@ export async function scheduleOneShotReminderNotification(params: {
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
           date: params.triggerDate,
-          channelId: CHANNEL_REMINDERS,
+          channelId: resolveReminderChannelId(currentVibrate),
           delivery: 'bestEffort',
         },
       });
@@ -437,7 +479,7 @@ export async function scheduleDailyNightReviewNotification(params: {
         type: SchedulableTriggerInputTypes.DAILY,
         hour: safeHour,
         minute: safeMin,
-        channelId: CHANNEL_REMINDERS,
+        channelId: resolveReminderChannelId(currentVibrate),
         delivery: 'bestEffort',
       },
     });

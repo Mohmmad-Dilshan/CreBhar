@@ -2,7 +2,7 @@
   "expo": {
     "name": "Crebhar",
     "slug": "crebhar-os",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "crebhar",
@@ -13,10 +13,11 @@
     },
     "android": {
       "package": "com.crebhar.os",
-      "versionCode": 31,
+      "versionCode": 32,
+      "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#5B4BFF",
+        "backgroundColor": "#141736",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -41,9 +42,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#5B4BFF",
+          "backgroundColor": "#141736",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 132
+          "imageWidth": 156
         }
       ],
       "expo-dev-client",

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Check, Mic, Send, Settings, Shield, Sparkles, Trash2 } from 'lucide-react-native';
+import { Check, Mic, Send, Settings, Shield, Trash2 } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CrebharMascot } from '@/components/CrebharMascot';
 import { AppHeader, ConfirmSheet, EmptyState, FormSheet, InlineBanner } from '@/components/ui';
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher';
 import { useI18n } from '@/core/i18n';
@@ -23,12 +24,17 @@ import { formatCurrentMonthYYYYMM, formatPaiseToInr } from '@/core/utils/currenc
 import { formatLocalDateKey } from '@/core/utils/date';
 import { triggerLightHaptic } from '@/core/utils/haptics';
 import {
+  getProviderPreset,
+  inferProviderFromKey,
+  LLM_PROVIDERS,
   loadLlmApiKey,
   parseAgentIntent,
   runOptionalLlmQuery,
+  testLlmConnection,
   useAgentStore,
   type AgentProposedAction,
   type LlmModulePermissions,
+  type LlmProviderId,
 } from '@/features/agent';
 import { useIdeasStore } from '@/features/ideas';
 import { computeWorkspaceMonthSummary, useMoneyStore } from '@/features/money';
@@ -106,9 +112,97 @@ export default function AgentScreen() {
     action: AgentProposedAction;
   } | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
+  const [providerDraft, setProviderDraft] = useState<LlmProviderId>(llmConfig.provider ?? 'gemini');
+  const [modelDraft, setModelDraft] = useState(llmConfig.model);
+  const [endpointDraft, setEndpointDraft] = useState(llmConfig.endpointUrl);
+  const [testingKey, setTestingKey] = useState(false);
+  const [llmFormMsg, setLlmFormMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(
+    null
+  );
+  const [removeKeyConfirmOpen, setRemoveKeyConfirmOpen] = useState(false);
   const [banner, setBanner] = useState<{ tone: 'error' | 'success' | 'info'; text: string } | null>(
     null
   );
+
+  const openLlmSettings = () => {
+    setProviderDraft(llmConfig.provider ?? 'gemini');
+    setModelDraft(llmConfig.model);
+    setEndpointDraft(llmConfig.endpointUrl);
+    setLlmFormMsg(null);
+    setLlmModalOpen(true);
+  };
+
+  const handleSelectProvider = (pid: LlmProviderId) => {
+    setProviderDraft(pid);
+    setLlmFormMsg(null);
+    const preset = getProviderPreset(pid);
+    if (pid !== 'custom') {
+      setEndpointDraft(preset.endpointUrl);
+      setModelDraft(preset.defaultModel);
+    }
+  };
+
+  const handleTestAndSaveKey = async () => {
+    if (testingKey) return;
+    setLlmFormMsg(null);
+    setTestingKey(true);
+    try {
+      const keyToTest = apiKeyDraft.trim() || (hasApiKey ? await loadLlmApiKey() : '');
+      const inferred = inferProviderFromKey(keyToTest);
+      const effectiveProvider = providerDraft === 'custom' ? 'custom' : (inferred ?? providerDraft);
+      const preset = getProviderPreset(effectiveProvider);
+      const effectiveEndpoint =
+        effectiveProvider === 'custom'
+          ? endpointDraft.trim()
+          : endpointDraft.trim() || preset.endpointUrl;
+      const effectiveModel = modelDraft.trim() || preset.defaultModel || llmConfig.model;
+
+      if (inferred && inferred !== providerDraft && providerDraft !== 'custom') {
+        setProviderDraft(inferred);
+        setEndpointDraft(preset.endpointUrl);
+        setModelDraft(preset.defaultModel);
+      }
+
+      const result = await testLlmConnection({
+        endpointUrl:
+          inferred && inferred !== providerDraft && providerDraft !== 'custom'
+            ? preset.endpointUrl
+            : effectiveEndpoint,
+        model:
+          inferred && inferred !== providerDraft && providerDraft !== 'custom'
+            ? preset.defaultModel
+            : effectiveModel,
+        apiKey: keyToTest,
+      });
+
+      if (!result.ok) {
+        setLlmFormMsg({ tone: 'error', text: result.message });
+        return;
+      }
+
+      if (apiKeyDraft.trim()) {
+        await updateApiKey(apiKeyDraft.trim());
+      }
+      await updateLlmConfig({
+        ...llmConfig,
+        enabled: true,
+        provider: effectiveProvider,
+        endpointUrl:
+          inferred && inferred !== providerDraft && providerDraft !== 'custom'
+            ? preset.endpointUrl
+            : effectiveEndpoint,
+        model:
+          inferred && inferred !== providerDraft && providerDraft !== 'custom'
+            ? preset.defaultModel
+            : effectiveModel,
+      });
+      setApiKeyDraft('');
+      setLlmFormMsg({ tone: 'success', text: result.message });
+      setBanner({ tone: 'success', text: result.message });
+    } finally {
+      setTestingKey(false);
+    }
+  };
 
   const expandedIds = useMemo(
     () => expandWorkspaceIds(selectedWorkspaceId, workspaces),
@@ -358,7 +452,7 @@ export default function AgentScreen() {
             rightSlot={
               <>
                 <Pressable
-                  onPress={() => setLlmModalOpen(true)}
+                  onPress={openLlmSettings}
                   hitSlop={6}
                   style={[
                     styles.iconPill,
@@ -367,7 +461,9 @@ export default function AgentScreen() {
                 >
                   <Settings size={15} color={colors.accent} />
                   <Text style={[styles.captionStrong, { color: colors.ink }]}>
-                    {llmConfig.enabled ? 'LLM' : 'Local'}
+                    {llmConfig.enabled && hasApiKey
+                      ? llmConfig.provider?.toUpperCase() || 'AI'
+                      : 'Local'}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -425,7 +521,7 @@ export default function AgentScreen() {
           <View style={styles.chatList}>
             {messages.length === 0 ? (
               <EmptyState
-                icon={<Sparkles size={26} color={colors.accent} />}
+                icon={<CrebharMascot size={46} mood={busy ? 'thinking' : 'happy'} />}
                 title={t('agent_empty_title')}
                 description={t('agent_empty_body')}
               />
@@ -537,14 +633,21 @@ export default function AgentScreen() {
 
       <FormSheet
         visible={llmModalOpen}
-        title="Private LLM Settings"
+        title="AI Provider & Key"
         onClose={() => setLlmModalOpen(false)}
         cancelLabel={t('common_close')}
+        errorText={llmFormMsg?.tone === 'error' ? llmFormMsg.text : null}
       >
+        {llmFormMsg?.tone === 'success' ? (
+          <Text style={[styles.captionStrong, { color: colors.ok, textAlign: 'center' }]}>
+            {llmFormMsg.text}
+          </Text>
+        ) : null}
+
         <View style={styles.rowBetween}>
           <View style={styles.rowGap}>
             <Shield size={18} color={colors.ok} />
-            <Text style={[styles.bodyStrong, { color: colors.ink }]}>Enable External LLM</Text>
+            <Text style={[styles.bodyStrong, { color: colors.ink }]}>Use External AI</Text>
           </View>
           <Switch
             value={llmConfig.enabled}
@@ -553,35 +656,118 @@ export default function AgentScreen() {
           />
         </View>
         <Text style={[styles.caption, { color: colors.mute }]}>
-          Off by default. API key stays encrypted in device SecureStore. Raw IDs, documents, and
-          private notes are never sent.
+          Key stays encrypted in SecureStore. Vault files, IDs, and private notes are never sent.
+          Without a key, offline rules still work cleanly.
         </Text>
+
+        <Text style={[styles.captionStrong, { color: colors.mute, marginTop: spacing.xs }]}>
+          Provider
+        </Text>
+        <View style={styles.providerRow}>
+          {LLM_PROVIDERS.map((p) => {
+            const active = providerDraft === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => handleSelectProvider(p.id)}
+                style={[
+                  styles.providerChip,
+                  {
+                    backgroundColor: active ? colors.accent : colors.bg,
+                    borderColor: active ? colors.accent : colors.line,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.captionStrong, { color: active ? colors.onAccent : colors.ink }]}
+                >
+                  {p.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <TextInput
           value={apiKeyDraft}
-          onChangeText={setApiKeyDraft}
+          onChangeText={(val) => {
+            setApiKeyDraft(val);
+            const guessed = inferProviderFromKey(val);
+            if (guessed && guessed !== providerDraft && providerDraft !== 'custom') {
+              const preset = getProviderPreset(guessed);
+              setProviderDraft(guessed);
+              setEndpointDraft(preset.endpointUrl);
+              setModelDraft(preset.defaultModel);
+            }
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
           secureTextEntry
-          placeholder={hasApiKey ? 'Key saved (enter new to replace)' : 'Paste OpenAI API Key'}
+          placeholder={
+            hasApiKey
+              ? 'Key saved (paste new key to replace)'
+              : getProviderPreset(providerDraft).keyHint
+          }
           placeholderTextColor={colors.mute}
           style={[
             styles.modalInput,
             { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
           ]}
         />
+
+        <TextInput
+          value={modelDraft}
+          onChangeText={setModelDraft}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="Model name (e.g. gemini-2.0-flash, gpt-4o-mini)"
+          placeholderTextColor={colors.mute}
+          style={[
+            styles.modalInput,
+            { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+          ]}
+        />
+
+        {providerDraft === 'custom' ? (
+          <TextInput
+            value={endpointDraft}
+            onChangeText={setEndpointDraft}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="https://your-endpoint/v1/chat/completions"
+            placeholderTextColor={colors.mute}
+            style={[
+              styles.modalInput,
+              { color: colors.ink, borderColor: colors.line, backgroundColor: colors.bg },
+            ]}
+          />
+        ) : null}
+
         <Pressable
-          onPress={() => {
-            void updateApiKey(apiKeyDraft).then(() => {
-              setApiKeyDraft('');
-              setBanner({ tone: 'success', text: 'API key updated in SecureStore.' });
-              setLlmModalOpen(false);
-            });
-          }}
-          style={[styles.smallBtn, { backgroundColor: colors.accentTint }]}
+          disabled={testingKey}
+          onPress={() => void handleTestAndSaveKey()}
+          style={[
+            styles.smallBtn,
+            { backgroundColor: colors.accent, opacity: testingKey ? 0.65 : 1 },
+          ]}
         >
-          <Text style={[styles.captionStrong, { color: colors.accent }]}>
-            {hasApiKey ? 'Update / Clear Key' : 'Save Key to SecureStore'}
-          </Text>
+          {testingKey ? (
+            <ActivityIndicator size="small" color={colors.onAccent} />
+          ) : (
+            <Text style={[styles.captionStrong, { color: colors.onAccent }]}>
+              Test &amp; Save Key
+            </Text>
+          )}
         </Pressable>
+
+        {hasApiKey ? (
+          <Pressable
+            onPress={() => setRemoveKeyConfirmOpen(true)}
+            style={[styles.smallBtn, { backgroundColor: colors.bg }]}
+          >
+            <Text style={[styles.captionStrong, { color: colors.bad }]}>Remove Saved Key</Text>
+          </Pressable>
+        ) : null}
 
         <Text style={[styles.captionStrong, { color: colors.mute, marginTop: spacing.xs }]}>
           Allowed Context Modules
@@ -602,6 +788,22 @@ export default function AgentScreen() {
           </View>
         ))}
       </FormSheet>
+
+      <ConfirmSheet
+        visible={removeKeyConfirmOpen}
+        title="Remove API Key"
+        message="Delete the saved key from SecureStore and switch back to offline rules?"
+        confirmLabel="Remove"
+        onCancel={() => setRemoveKeyConfirmOpen(false)}
+        onConfirm={() => {
+          setRemoveKeyConfirmOpen(false);
+          void updateApiKey('').then(async () => {
+            await updateLlmConfig({ ...llmConfig, enabled: false });
+            setApiKeyDraft('');
+            setLlmFormMsg({ tone: 'success', text: 'API key removed. Offline mode active.' });
+          });
+        }}
+      />
 
       <ConfirmSheet
         visible={clearConfirmOpen}
@@ -745,8 +947,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     ...typography.body,
   },
+  providerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  providerChip: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   smallBtn: {
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

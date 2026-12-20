@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import {
   ACTION_MARK_DONE,
   ACTION_SNOOZE_10,
-  CHANNEL_ALARMS,
+  resolveAlarmChannelId,
   rescheduleAllTaskAlarms,
   scheduleTaskAlarm,
   SNOOZE_MINUTES_DEFAULT,
@@ -127,7 +127,7 @@ describe('exact alarm scheduler and boot rescheduler', () => {
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({
         trigger: expect.objectContaining({
-          channelId: CHANNEL_ALARMS,
+          channelId: resolveAlarmChannelId('alarm', false),
           delivery: 'alarmClock',
         }),
       })

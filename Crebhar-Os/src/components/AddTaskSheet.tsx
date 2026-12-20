@@ -143,6 +143,8 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
   const { colors } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const permissionStatus = useRemindersStore((s) => s.permissionStatus);
+  const requestPermission = useRemindersStore((s) => s.requestPermission);
   const addTask = useTasksStore((s) => s.addTask);
   const updateTask = useTasksStore((s) => s.updateTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
@@ -415,6 +417,21 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
               {parsedPreview.timeHHMM ? ` · ${formatTime12h(parsedPreview.timeHHMM)}` : ''}
               {parsedPreview.repeatRule ? ` · ${parsedPreview.repeatRule}` : ''}
               {' — Apply'}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {dayChoice !== 'none' && alarmOn && permissionStatus !== 'granted' ? (
+          <Pressable
+            onPress={() => void requestPermission()}
+            style={[
+              styles.permWarnPill,
+              { backgroundColor: `${colors.sun}1F`, borderColor: colors.sun },
+            ]}
+          >
+            <Bell size={14} color={colors.sun} />
+            <Text style={[styles.permWarnText, { color: colors.ink }]}>
+              Notifications are blocked — tap to enable alarm alerts
             </Text>
           </Pressable>
         ) : null}
@@ -736,8 +753,15 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
               <Bell size={18} color={alarmOn ? colors.accent : colors.mute} />
               <View style={styles.flexOne}>
                 <Text style={[styles.switchTitle, { color: colors.ink }]}>Alarm / Reminder</Text>
-                <Text style={[styles.switchSub, { color: colors.mute }]}>
-                  Exact alert with 10 min snooze
+                <Text
+                  style={[
+                    styles.switchSub,
+                    { color: alarmOn && permissionStatus !== 'granted' ? colors.sun : colors.mute },
+                  ]}
+                >
+                  {alarmOn && permissionStatus !== 'granted'
+                    ? 'Allow notifications so this alarm rings'
+                    : 'Exact alert with 10 min snooze'}
                 </Text>
               </View>
             </View>
@@ -753,6 +777,21 @@ function TaskFormBody({ editingTask, defaultDay, onRequestDismiss }: TaskFormBod
                 ]}
               />
             </View>
+          </Pressable>
+        ) : null}
+
+        {dayChoice !== 'none' && alarmOn && permissionStatus !== 'granted' ? (
+          <Pressable
+            onPress={() => void requestPermission()}
+            style={[
+              styles.permWarnPill,
+              { backgroundColor: `${colors.sun}1F`, borderColor: colors.sun },
+            ]}
+          >
+            <Bell size={14} color={colors.sun} />
+            <Text style={[styles.permWarnText, { color: colors.ink }]}>
+              Notifications are blocked — tap to enable alarm alerts
+            </Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -1087,5 +1126,20 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     ...typography.bodyStrong,
+  },
+  permWarnPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  permWarnText: {
+    ...typography.caption,
+    fontWeight: '600',
+    flex: 1,
   },
 });

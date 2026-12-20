@@ -38,8 +38,11 @@ export interface LlmModulePermissions {
   vaultMetadata: boolean;
 }
 
+export type LlmProviderId = 'openai' | 'gemini' | 'groq' | 'openrouter' | 'custom';
+
 export interface LlmSettingsConfig {
-  enabled: boolean; // STRICT default OFF
+  enabled: boolean; // STRICT default OFF until key is saved/tested
+  provider?: LlmProviderId;
   endpointUrl: string;
   model: string;
   permissions: LlmModulePermissions;

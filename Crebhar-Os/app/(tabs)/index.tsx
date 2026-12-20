@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router';
 import {
-  CheckCircle2,
   Clock,
   LayoutDashboard,
   Mic,
@@ -14,6 +13,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CrebharMascot } from '@/components/CrebharMascot';
 import { ProgressRing } from '@/components/ProgressRing';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { TaskRow } from '@/components/TaskRow';
@@ -339,7 +339,7 @@ export default function TodayScreen() {
         </View>
       ) : !hasAnyTodayOrOverdue ? (
         <EmptyState
-          icon={<CheckCircle2 size={26} color={colors.ok} />}
+          icon={<CrebharMascot size={46} mood="happy" />}
           title={t('today_empty_title')}
           description={t('today_empty_body')}
           ctaLabel={t('today_add_first')}

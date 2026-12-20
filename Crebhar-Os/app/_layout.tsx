@@ -14,7 +14,9 @@ import { SplashOverlay } from '@/components/SplashOverlay';
 import { ToastBanner } from '@/components/ToastBanner';
 import { useI18nStore } from '@/core/i18n';
 import { useModuleTogglesStore } from '@/core/storage/moduleToggles';
+import { loadHapticsEnabled } from '@/core/storage/preferences';
 import { ThemeProvider, useTheme } from '@/core/theme';
+import { setHapticsEnabledRuntime } from '@/core/utils/haptics';
 import { useAgentStore } from '@/features/agent';
 import { useChecklistsStore } from '@/features/checklists';
 import { useFocusStore } from '@/features/focus';
@@ -77,6 +79,7 @@ function RootNavigator() {
   );
 
   useEffect(() => {
+    void loadHapticsEnabled().then(setHapticsEnabledRuntime);
     void initReminders();
     void hydrateTasks();
     void hydrateWorkspaces();

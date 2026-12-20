@@ -18,14 +18,15 @@ import {
   User,
   Wallet,
 } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ThemeButton } from '@/components/ThemeButton';
 import { AppHeader, GroupedSection, ListRow } from '@/components/ui';
 import { useI18n, type TranslationKey } from '@/core/i18n';
 import { useModuleTogglesStore, type OptionalModuleId } from '@/core/storage/moduleToggles';
-import { useTheme } from '@/core/theme';
+import { radius, spacing, typography, useTheme } from '@/core/theme';
 
 type LiveRoute =
   | '/dashboard'
@@ -250,6 +251,14 @@ export default function MoreScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const toggles = useModuleTogglesStore((s) => s.toggles);
+  const [showAllTools, setShowAllTools] = useState(false);
+
+  const CORE_IDS = new Set(['dashboard', 'money', 'vault', 'habits', 'notes', 'settings']);
+  const allItems = HUB_GROUPS.flatMap((g) => g.items).filter(
+    (item) => !item.toggleKey || toggles[item.toggleKey]
+  );
+  const coreItems = allItems.filter((item) => CORE_IDS.has(item.id));
+  const extraItems = allItems.filter((item) => !CORE_IDS.has(item.id));
 
   const toneColor = (tone: TintTone) => {
     if (tone === 'ok') return colors.ok;
@@ -276,32 +285,71 @@ export default function MoreScreen() {
         rightSlot={<ThemeButton />}
       />
 
-      {HUB_GROUPS.map((group) => {
-        const visibleItems = group.items.filter(
-          (item) => !item.toggleKey || toggles[item.toggleKey]
-        );
-        if (visibleItems.length === 0) return null;
+      <GroupedSection title="Core Tools">
+        {coreItems.map((item, idx) => {
+          const fg = toneColor(item.tone);
+          return (
+            <ListRow
+              key={item.id}
+              icon={item.renderIcon(fg)}
+              iconBg={toneBg(item.tone)}
+              title={t(item.titleKey)}
+              subtitle={t(item.subKey)}
+              showChevron
+              showDivider={idx < coreItems.length - 1}
+              onPress={() => router.push(item.route)}
+            />
+          );
+        })}
+      </GroupedSection>
 
-        return (
-          <GroupedSection key={group.id} title={t(group.titleKey)}>
-            {visibleItems.map((item, idx) => {
-              const fg = toneColor(item.tone);
-              return (
-                <ListRow
-                  key={item.id}
-                  icon={item.renderIcon(fg)}
-                  iconBg={toneBg(item.tone)}
-                  title={t(item.titleKey)}
-                  subtitle={item.id === 'agent' ? t('agent_mode_offline') : t(item.subKey)}
-                  showChevron
-                  showDivider={idx < visibleItems.length - 1}
-                  onPress={() => router.push(item.route)}
-                />
-              );
-            })}
-          </GroupedSection>
-        );
-      })}
+      {extraItems.length > 0 ? (
+        <>
+          <Pressable
+            onPress={() => setShowAllTools((prev) => !prev)}
+            accessibilityRole="button"
+            style={[styles.expandBtn, { backgroundColor: colors.card, borderColor: colors.line }]}
+          >
+            <Text style={[styles.expandText, { color: colors.accent }]}>
+              {showAllTools ? 'Hide Extra Tools' : `Show All Tools (${extraItems.length} more)`}
+            </Text>
+          </Pressable>
+
+          {showAllTools ? (
+            <GroupedSection title="More Tools">
+              {extraItems.map((item, idx) => {
+                const fg = toneColor(item.tone);
+                return (
+                  <ListRow
+                    key={item.id}
+                    icon={item.renderIcon(fg)}
+                    iconBg={toneBg(item.tone)}
+                    title={t(item.titleKey)}
+                    subtitle={item.id === 'agent' ? t('agent_mode_offline') : t(item.subKey)}
+                    showChevron
+                    showDivider={idx < extraItems.length - 1}
+                    onPress={() => router.push(item.route)}
+                  />
+                );
+              })}
+            </GroupedSection>
+          ) : null}
+        </>
+      ) : null}
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  expandBtn: {
+    minHeight: 46,
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+  expandText: {
+    ...typography.bodyStrong,
+  },
+});

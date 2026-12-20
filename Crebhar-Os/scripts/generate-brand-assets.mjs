@@ -86,83 +86,52 @@ function roundedBoxSdf(px, py, halfW, halfH, radius) {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
 }
 
-function distToSegment(px, py, x1, y1, x2, y2) {
+function capsuleSdf(px, py, x1, y1, x2, y2, radius) {
   const vx = x2 - x1;
   const vy = y2 - y1;
   const wx = px - x1;
   const wy = py - y1;
   const len2 = vx * vx + vy * vy;
   const t = len2 === 0 ? 0 : clamp01((wx * vx + wy * vy) / len2);
-  return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
+  return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy)) - radius;
 }
 
-function arcCSdf(sx, sy) {
-  // Bold friendly rounded "C" matching the classic Crebhar mark (opening right [-46deg, +46deg])
-  const cx = 48;
-  const cy = 50;
-  const r = 24.5;
-  const halfStroke = 6.7;
-  const openHalf = (47 * Math.PI) / 180;
-  const dx = sx - cx;
-  const dy = sy - cy;
-  const dist = Math.hypot(dx, dy);
-  const angle = Math.atan2(dy, dx);
-
-  if (Math.abs(angle) >= openHalf) {
-    return Math.abs(dist - r) - halfStroke;
-  }
-  const tx = cx + r * Math.cos(-openHalf);
-  const ty = cy + r * Math.sin(-openHalf);
-  const bx = cx + r * Math.cos(openHalf);
-  const by = cy + r * Math.sin(openHalf);
-  return Math.min(Math.hypot(sx - tx, sy - ty), Math.hypot(sx - bx, sy - by)) - halfStroke;
-}
-
-function checkmarkSdf(sx, sy) {
-  // Warm bold rounded checkmark nestled cleanly inside the "C" with breathing room
-  const halfStroke = 4.6;
-  const d1 = distToSegment(sx, sy, 41.8, 50.4, 48.6, 57.2);
-  const d2 = distToSegment(sx, sy, 48.6, 57.2, 60.8, 44.4);
-  return Math.min(d1, d2) - halfStroke;
+function fourPointStarSdf(px, py, r) {
+  const ax = Math.abs(px) / r;
+  const ay = Math.abs(py) / r;
+  return (Math.pow(ax, 0.56) + Math.pow(ay, 0.56) - 1.0) * r * 0.45;
 }
 
 /**
- * Full-bleed vibrant purple-violet aurora mesh (#7B6CFF -> #5B4BFF -> #3E2FD4)
- * with soft luminous refraction blobs for authentic glassmorphism depth.
+ * Full-bleed deep aurora backdrop (#141736 -> #2B2468 -> #4A3AFF glow)
+ * engineered for a crisp, modern companion-OS home screen icon.
  */
-function renderGlassBackgroundPixel(nx, ny, buf, idx) {
-  const diag = clamp01((nx * 0.65 + ny * 0.78) / 140);
-  let r = mix(123, 56, diag);
-  let g = mix(106, 40, diag);
-  let b = mix(255, 212, diag);
+function renderAuroraBackdrop(nx, ny, buf, idx) {
+  const diag = clamp01((nx * 0.6 + ny * 0.85) / 145);
+  let r = mix(22, 14, diag);
+  let g = mix(25, 16, diag);
+  let b = mix(62, 38, diag);
 
-  // Top-left luminous lavender glass light source
-  const dTopLeft = Math.hypot(nx - 18, ny - 16) / 68;
-  const topLeftGlow = Math.pow(clamp01(1 - dTopLeft), 1.9) * 0.58;
-  r = mix(r, 178, topLeftGlow);
-  g = mix(g, 168, topLeftGlow);
-  b = mix(b, 255, topLeftGlow);
+  // Indigo-violet primary aura behind mascot
+  const dAura = Math.hypot(nx - 50, ny - 48) / 56;
+  const aura = Math.pow(clamp01(1 - dAura), 1.8) * 0.72;
+  r = mix(r, 99, aura);
+  g = mix(g, 92, aura);
+  b = mix(b, 255, aura);
 
-  // Warm magenta-violet refracted orb behind bottom-right edge
-  const dMagenta = Math.hypot(nx - 88, ny - 86) / 64;
-  const magentaGlow = Math.pow(clamp01(1 - dMagenta), 2.1) * 0.42;
-  r = mix(r, 148, magentaGlow);
-  g = mix(g, 82, magentaGlow);
-  b = mix(b, 255, magentaGlow);
+  // Cyan luminous top-right breeze
+  const dCyan = Math.hypot(nx - 82, ny - 18) / 52;
+  const cyan = Math.pow(clamp01(1 - dCyan), 2.1) * 0.36;
+  r = mix(r, 76, cyan);
+  g = mix(g, 201, cyan);
+  b = mix(b, 240, cyan);
 
-  // Subtle warm amber bokeh behind the checkmark region for glass tint feel
-  const dAmber = Math.hypot(nx - 58, ny - 54) / 38;
-  const amberTint = Math.pow(clamp01(1 - dAmber), 2.3) * 0.22;
-  r = mix(r, 255, amberTint);
-  g = mix(g, 168, amberTint);
-  b = mix(b, 92, amberTint);
-
-  // Crisp subtle icy cyan rim highlight top-right
-  const dCyan = Math.hypot(nx - 86, ny - 18) / 52;
-  const cyanGlow = Math.pow(clamp01(1 - dCyan), 2.4) * 0.28;
-  r = mix(r, 140, cyanGlow);
-  g = mix(g, 210, cyanGlow);
-  b = mix(b, 255, cyanGlow);
+  // Soft warm magenta-peach bottom-left glow
+  const dWarm = Math.hypot(nx - 22, ny - 84) / 54;
+  const warm = Math.pow(clamp01(1 - dWarm), 2.2) * 0.28;
+  r = mix(r, 168, warm);
+  g = mix(g, 85, warm);
+  b = mix(b, 247, warm);
 
   buf[idx] = Math.round(r);
   buf[idx + 1] = Math.round(g);
@@ -170,45 +139,25 @@ function renderGlassBackgroundPixel(nx, ny, buf, idx) {
   buf[idx + 3] = 255;
 }
 
-function renderGlassOverlayLayer(nx, ny, buf, idx, halfW, halfH, cornerR, aa) {
-  // Soft drop shadow beneath the frosted glass inner card
-  const dShadow = roundedBoxSdf(nx - 50, ny - 52.8, halfW, halfH, cornerR);
-  const shadowA = (1 - smoothstep(-2, 11, dShadow)) * 0.24;
-  if (shadowA > 0) {
-    blendPixel(buf, idx, 24, 14, 96, shadowA);
-  }
-
-  // Translucent frosted glass plate
-  const dGlass = roundedBoxSdf(nx - 50, ny - 50, halfW, halfH, cornerR);
-  const glassFillA = 1 - smoothstep(-aa * 0.45, aa * 0.45, dGlass);
-  if (glassFillA > 0) {
-    // Diagonal bright frost gradient across plate
-    const frostT = clamp01((nx * 0.7 + ny * 0.9 - 18) / 110);
-    const fillAlpha = mix(0.28, 0.08, frostT) * glassFillA;
-    blendPixel(buf, idx, 255, 255, 255, fillAlpha);
-
-    // Subtle specular diagonal sheen band in upper-left quadrant
-    const sheenCoord = (nx - 14) * 0.65 + (ny - 12) * 1.0;
-    const sheenBand = (1 - smoothstep(10, 52, sheenCoord)) * (1 - smoothstep(0, 12, -sheenCoord));
-    if (sheenBand > 0) {
-      blendPixel(buf, idx, 255, 255, 255, sheenBand * 0.16 * glassFillA);
-    }
-
-    // Fine top-left bright rim-light reflection (classic glassification border)
-    const borderDist = Math.abs(dGlass + 0.65);
-    const borderMask = 1 - smoothstep(0, 1.35, borderDist);
-    if (borderMask > 0) {
-      const rimDir = clamp01(1 - (nx + ny - 30) / 118);
-      const rimAlpha = mix(0.2, 0.74, rimDir) * borderMask * glassFillA;
-      blendPixel(buf, idx, 245, 242, 255, rimAlpha);
-    }
-  }
+/**
+ * Friendly Muse-style companion spirit silhouette:
+ * Soft rounded squircle-orb head with floating halo ears/glow, dark visor face,
+ * expressive luminous pill eyes, subtle smile curve, and floating golden spark.
+ */
+function mascotBodySdf(sx, sy) {
+  // Main friendly rounded pebble body
+  const head = roundedBoxSdf(sx - 50, sy - 53.5, 29, 25.5, 21.5);
+  // Subtle rounded top nubs giving a charming companion silhouette
+  const leftNub = Math.hypot(sx - 35, sy - 33.5) - 7.8;
+  const rightNub = Math.hypot(sx - 65, sy - 33.5) - 7.8;
+  // Smooth min union
+  const k = 5.5;
+  const h1 = clamp01(0.5 + (0.5 * (leftNub - head)) / k);
+  const body1 = mix(leftNub, head, h1) - k * h1 * (1 - h1);
+  const h2 = clamp01(0.5 + (0.5 * (rightNub - body1)) / k);
+  return mix(rightNub, body1, h2) - k * h2 * (1 - h2);
 }
 
-/**
- * Renders the Crebhar glassification brand assets:
- * Purple-violet aurora backdrop + frosted translucent glass plate + crisp white C + saffron check.
- */
 function renderCrebharAsset(size, options = {}) {
   const {
     mode = 'fullBleed', // 'fullBleed' | 'roundedCard' | 'foregroundOnly' | 'bgOnly'
@@ -226,91 +175,135 @@ function renderCrebharAsset(size, options = {}) {
       const ny = ((y + 0.5) / size) * 100;
 
       if (mode === 'fullBleed' || mode === 'bgOnly') {
-        renderGlassBackgroundPixel(nx, ny, buf, idx);
-        if (mode === 'fullBleed') {
-          // Baked frosted glass squircle plate inside full-bleed square (zero white corners!)
-          renderGlassOverlayLayer(nx, ny, buf, idx, 41.5, 41.5, 20.5, aa);
-        }
+        renderAuroraBackdrop(nx, ny, buf, idx);
         if (mode === 'bgOnly') continue;
       } else if (mode === 'roundedCard') {
-        const dBox = roundedBoxSdf(nx - 50, ny - 50, 46, 46, 22);
-        const boxAlpha = 1 - smoothstep(-aa * 0.4, aa * 0.4, dBox);
-        if (boxAlpha > 0) {
+        const dBox = roundedBoxSdf(nx - 50, ny - 50, 47, 47, 23);
+        const boxA = 1 - smoothstep(-aa * 0.4, aa * 0.4, dBox);
+        if (boxA > 0) {
           const tmp = Buffer.alloc(4);
-          renderGlassBackgroundPixel(nx, ny, tmp, 0);
-          blendPixel(buf, idx, tmp[0], tmp[1], tmp[2], boxAlpha);
-          renderGlassOverlayLayer(nx, ny, buf, idx, 41, 41, 19.5, aa);
+          renderAuroraBackdrop(nx, ny, tmp, 0);
+          blendPixel(buf, idx, tmp[0], tmp[1], tmp[2], boxA);
         }
       }
 
       const sx = 50 + (nx - 50) / markScale;
       const sy = 50 + (ny - 50) / markScale;
 
-      if (mode === 'foregroundOnly' && !monochrome) {
-        // Subtle frosted glass badge behind mark on Android adaptive foreground
-        renderGlassOverlayLayer(sx, sy, buf, idx, 39.5, 39.5, 19.5, aa);
-      }
+      const dBody = mascotBodySdf(sx, sy);
 
-      const dArc = arcCSdf(sx, sy);
-      const dCheck = checkmarkSdf(sx, sy);
-
+      // Soft ambient glow behind mascot
       if (!monochrome) {
-        // Soft floating 3D shadow below the white "C"
-        const dArcShadow = arcCSdf(sx, sy - 2.3);
-        const arcShadowA = (1 - smoothstep(-1.5, 5.2, dArcShadow)) * 0.24;
-        if (arcShadowA > 0) {
-          blendPixel(buf, idx, 31, 18, 118, arcShadowA);
-        }
+        const dGlow = Math.hypot(sx - 50, sy - 53) / 42;
+        const glowA = Math.pow(clamp01(1 - dGlow), 2.1) * 0.34;
+        blendPixel(buf, idx, 130, 120, 255, glowA);
 
-        // Soft warm shadow below the saffron checkmark
-        const dCheckShadow = checkmarkSdf(sx, sy - 2.2);
-        const checkShadowA = (1 - smoothstep(-1.2, 4.4, dCheckShadow)) * 0.26;
-        if (checkShadowA > 0) {
-          blendPixel(buf, idx, 45, 22, 108, checkShadowA);
+        // Soft drop shadow beneath body
+        const dShadow = mascotBodySdf(sx, sy - 3.6);
+        const shadowA = (1 - smoothstep(-2, 10, dShadow)) * 0.32;
+        blendPixel(buf, idx, 8, 9, 28, shadowA);
+      }
+
+      // 1) Companion spirit body
+      const bodyA = 1 - smoothstep(-aa * 0.45, aa * 0.45, dBody);
+      if (bodyA > 0) {
+        if (monochrome) {
+          blendPixel(buf, idx, 255, 255, 255, bodyA);
+        } else {
+          // Luminous pearl-violet gradient shell (crisp glass highlight top-left -> soft lavender-indigo bottom-right)
+          const t = clamp01((sy - 26) / 56);
+          const u = clamp01((sx - 24) / 52);
+          let r = mix(248, 178, t * 0.72 + u * 0.28);
+          let g = mix(250, 174, t * 0.75 + u * 0.25);
+          let b = mix(255, 252, t * 0.35 + u * 0.15);
+
+          // Glossy rim specular on top-left curve
+          const dRim = Math.abs(dBody + 1.2);
+          const rim = 1 - smoothstep(0, 2.2, dRim);
+          const topLeft = clamp01(1 - (sx + sy - 42) / 76);
+          r = mix(r, 255, rim * topLeft * 0.85);
+          g = mix(g, 255, rim * topLeft * 0.85);
+          b = mix(b, 255, rim * topLeft * 0.85);
+
+          // Soft cyan lower bounce light
+          const dBounce = Math.hypot(sx - 68, sy - 72) / 28;
+          const bounce = Math.pow(clamp01(1 - dBounce), 2.0) * 0.28;
+          r = mix(r, 110, bounce);
+          g = mix(g, 224, bounce);
+          b = mix(b, 255, bounce);
+
+          blendPixel(buf, idx, r, g, b, bodyA);
         }
       }
 
-      // 1) Crisp glossy white "C" arc
-      const arcAlpha = 1 - smoothstep(-aa * 0.45, aa * 0.45, dArc);
-      if (arcAlpha > 0) {
+      // 2) Inner glossy dark visor plate where the eyes live
+      const dVisor = roundedBoxSdf(sx - 50, sy - 54.5, 20.5, 13.5, 11);
+      const visorA = 1 - smoothstep(-aa * 0.4, aa * 0.4, dVisor);
+      if (visorA > 0) {
         if (monochrome) {
-          blendPixel(buf, idx, 255, 255, 255, arcAlpha);
+          // Punch visor cutout feel in monochrome using slight alpha drop
+          buf[idx + 3] = Math.round(buf[idx + 3] * (1 - visorA * 0.82));
         } else {
-          // Subtle glass sheen across white arc (pure white top -> soft lavender-ice bottom)
-          const t = clamp01((sy - 20) / 60);
-          const r = mix(255, 238, t);
-          const g = mix(255, 237, t);
-          const b = 255;
-          blendPixel(buf, idx, r, g, b, arcAlpha);
-
-          // Tiny crisp upper-edge highlight inside the C stroke
-          const innerSpec = 1 - smoothstep(-1.0, 2.2, Math.abs(dArc + 1.4));
-          const topBias = clamp01(1 - (sy - 22) / 48);
-          if (innerSpec * topBias > 0) {
-            blendPixel(buf, idx, 255, 255, 255, innerSpec * topBias * 0.35 * arcAlpha);
-          }
+          const vt = clamp01((sy - 41) / 28);
+          let vr = mix(30, 14, vt);
+          let vg = mix(34, 16, vt);
+          let vb = mix(72, 42, vt);
+          // Subtle glass sheen across upper visor edge
+          const sheen = Math.pow(clamp01(1 - (sy - 40) / 14), 2.2) * 0.18;
+          vr = mix(vr, 255, sheen);
+          vg = mix(vg, 255, sheen);
+          vb = mix(vb, 255, sheen);
+          blendPixel(buf, idx, vr, vg, vb, visorA);
         }
       }
 
-      // 2) Vibrant warm saffron-amber checkmark (#FFB84D -> #FF8A00)
-      const checkAlpha = 1 - smoothstep(-aa * 0.45, aa * 0.45, dCheck);
-      if (checkAlpha > 0) {
+      // 3) Friendly luminous pill eyes
+      const dEyeL = capsuleSdf(sx, sy, 41.5, 51.5, 41.5, 56.5, 3.2);
+      const dEyeR = capsuleSdf(sx, sy, 58.5, 51.5, 58.5, 56.5, 3.2);
+      const eyeA = Math.max(
+        1 - smoothstep(-aa * 0.4, aa * 0.4, dEyeL),
+        1 - smoothstep(-aa * 0.4, aa * 0.4, dEyeR)
+      );
+      if (eyeA > 0) {
         if (monochrome) {
-          // Punch subtle contrast only when monochrome icon (white check with slight separation)
-          blendPixel(buf, idx, 255, 255, 255, checkAlpha);
+          blendPixel(buf, idx, 255, 255, 255, eyeA);
         } else {
-          const ct = clamp01((sy - 38) / 26);
-          const r = 255;
-          const g = mix(190, 138, ct);
-          const b = mix(68, 4, ct);
-          blendPixel(buf, idx, r, g, b, checkAlpha);
+          const et = clamp01((sy - 49) / 11);
+          blendPixel(buf, idx, mix(190, 96, et), mix(248, 224, et), 255, eyeA);
+        }
+      }
 
-          // Soft glossy top edge along checkmark
-          const cSpec = 1 - smoothstep(-0.8, 1.8, Math.abs(dCheck + 1.1));
-          const cTopBias = clamp01(1 - (sy - 39) / 20);
-          if (cSpec * cTopBias > 0) {
-            blendPixel(buf, idx, 255, 240, 200, cSpec * cTopBias * 0.42 * checkAlpha);
-          }
+      // Tiny glossy eye sparkle dots
+      if (!monochrome) {
+        const dSparkL = Math.hypot(sx - 40.4, sy - 51.4) - 1.25;
+        const dSparkR = Math.hypot(sx - 57.4, sy - 51.4) - 1.25;
+        const spA = Math.max(
+          1 - smoothstep(-aa * 0.3, aa * 0.3, dSparkL),
+          1 - smoothstep(-aa * 0.3, aa * 0.3, dSparkR)
+        );
+        if (spA > 0) blendPixel(buf, idx, 255, 255, 255, spA * 0.95);
+      }
+
+      // 4) Soft friendly cheek blush dots (subtle charm)
+      if (!monochrome) {
+        const dBlushL = Math.hypot(sx - 34.5, sy - 59.2) / 4.2;
+        const dBlushR = Math.hypot(sx - 65.5, sy - 59.2) / 4.2;
+        const bA =
+          Math.max(Math.pow(clamp01(1 - dBlushL), 2.0), Math.pow(clamp01(1 - dBlushR), 2.0)) * 0.42;
+        if (bA > 0 && visorA > 0.1) {
+          blendPixel(buf, idx, 255, 138, 178, bA);
+        }
+      }
+
+      // 5) Floating golden 4-point companion spark above head
+      const dStar = fourPointStarSdf(sx - 50, sy - 19.5, 8.2);
+      const starA = 1 - smoothstep(-aa * 0.4, aa * 0.4, dStar);
+      if (starA > 0) {
+        if (monochrome) {
+          blendPixel(buf, idx, 255, 255, 255, starA);
+        } else {
+          const st = clamp01((sy - 12) / 16);
+          blendPixel(buf, idx, 255, mix(228, 174, st), mix(132, 66, st), starA);
         }
       }
     }
@@ -321,21 +314,21 @@ function renderCrebharAsset(size, options = {}) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-// Full-bleed 1024x1024 (zero white corners on iOS/Android)
+// Full-bleed 1024x1024 for iOS / Expo (zero white corners!)
 fs.writeFileSync(
   path.join(OUT_DIR, 'icon.png'),
-  renderCrebharAsset(1024, { mode: 'fullBleed', markScale: 0.96 })
+  renderCrebharAsset(1024, { mode: 'fullBleed', markScale: 1.0 })
 );
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'splash-icon.png'),
-  renderCrebharAsset(512, { mode: 'roundedCard', markScale: 0.92 })
+  renderCrebharAsset(512, { mode: 'foregroundOnly', markScale: 0.88 })
 );
 
-// Android adaptive foreground (safe zone = 66% center)
+// Android adaptive icon layers
 fs.writeFileSync(
   path.join(OUT_DIR, 'android-icon-foreground.png'),
-  renderCrebharAsset(1024, { mode: 'foregroundOnly', markScale: 0.66 })
+  renderCrebharAsset(1024, { mode: 'foregroundOnly', markScale: 0.68 })
 );
 
 fs.writeFileSync(
@@ -345,12 +338,12 @@ fs.writeFileSync(
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'android-icon-monochrome.png'),
-  renderCrebharAsset(1024, { mode: 'foregroundOnly', monochrome: true, markScale: 0.66 })
+  renderCrebharAsset(1024, { mode: 'foregroundOnly', monochrome: true, markScale: 0.68 })
 );
 
 fs.writeFileSync(
   path.join(OUT_DIR, 'favicon.png'),
-  renderCrebharAsset(64, { mode: 'roundedCard', markScale: 0.96 })
+  renderCrebharAsset(64, { mode: 'roundedCard', markScale: 1.0 })
 );
 
 fs.writeFileSync(
@@ -358,4 +351,4 @@ fs.writeFileSync(
   renderCrebharAsset(96, { mode: 'foregroundOnly', monochrome: true, markScale: 1.0 })
 );
 
-console.log('Generated glassification Crebhar brand assets in', OUT_DIR);
+console.log('Generated Muse-style Crebhar companion mascot assets in', OUT_DIR);
